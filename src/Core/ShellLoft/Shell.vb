@@ -1,11 +1,19 @@
 Option Strict On
 Imports System
+Imports System.Collections
 Imports System.Globalization
 Namespace SolidCraft.Core
 Public Class Shell
  ' A single floor hole is an annular cap, never a coincident boolean solid.
  ' Passing the hole before or after Shell deliberately gives the same unthickened wall.
  Public Shared Function Build(ByVal sketch As Feature, ByVal extrude As Feature, ByVal feature As Feature, Optional ByVal hole As Feature = Nothing, Optional ByVal precedingFinish As Feature = Nothing) As Mesh
+  If Not hole Is Nothing Then
+   If hole.P2 <> 0 Or hole.P3 >= 2 Then
+    Dim holes As New ArrayList()
+    holes.Add(hole)
+    Return FloorHoles.Build(sketch, extrude, feature, holes, precedingFinish)
+   End If
+  End If
   If extrude.Kind <> 3 Then Throw New ArgumentException("Shell works on extrudes. " & extrude.Name & " is a revolve.")
   If Not precedingFinish Is Nothing Then Throw New ArgumentException("Shell can't remove a filleted face. Move " & feature.Name & " above " & precedingFinish.Name & ".")
   Dim t As Double = feature.P1, d As Double = extrude.P1

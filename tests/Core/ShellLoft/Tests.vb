@@ -119,6 +119,36 @@ Module Tests
    Assert(err.Message = "Shell works on extrudes. Revolve1 is a revolve.", "revolve message")
   End Try
  End Sub
+ Private Sub MoreHoles()
+  Dim s As Feature=F(1,40,30), ex As Feature=F(3,20), sh As Feature=F(30,2)
+  Dim h As Feature=F(5,2), h2 As Feature=F(5,2), holes As New ArrayList()
+  h.X=12 : h.Y=15 : h2.X=28 : h2.Y=15
+  holes.Add(h) : holes.Add(h2)
+  Dim area As Double=FloorArea(), m As Mesh
+  m=FloorHoles.Build(s,ex,sh,holes,Nothing)
+  Near(Volume(m),7152-2*area*2,0.000000001,"two holes") : Topology(m,-2)
+  holes.RemoveAt(1)
+  h.X=20 : h.P3=4 : h.R1=16 : h.R3=23
+  m=FloorHoles.Build(s,ex,sh,holes,Nothing)
+  Near(Volume(m),7152-4*area*2,0.000000001,"bolt circle") : Topology(m,-6)
+  h.X=10 : h.P3=3 : h.R1=0 : h.R2=10 : h.R3=0
+  m=FloorHoles.Build(s,ex,sh,holes,Nothing)
+  Near(Volume(m),7152-3*area*2,0.000000001,"row") : Topology(m,-4)
+  h.X=20 : h.P3=0 : h.P2=0.75
+  m=Shell.Build(s,ex,sh,h)
+  Near(Volume(m),7152-area*0.75,0.000000001,"blind floor") : Topology(m,2)
+  h.P2=5 : m=Shell.Build(s,ex,sh,h)
+  Near(Volume(m),7152-area*2,0.000000001,"deep blind floor") : Topology(m,0)
+  h.X=2
+  Try
+   m=Shell.Build(s,ex,sh,h) : Assert(False,"wall refusal")
+  Catch err As ArgumentException
+   Assert(err.Message="The floor hole must lie inside the pocket.","wall refusal")
+  End Try
+ End Sub
+ Private Function FloorArea() As Double
+  Return 64*Math.Sin(2*Math.PI/64)/2
+ End Function
  Private Sub LoftCase(ByVal a As Feature, ByVal b As Feature)
   Dim loftFeature As Feature = F(31, 0)
   Dim m As Mesh = Loft.Build(a, b, loftFeature), pa() As Double = Loft.Sample(a), pb() As Double = Loft.Sample(b), midpoint(127) As Double
@@ -197,7 +227,7 @@ Module Tests
   Assert(InkRecognizer.Recognize(New Double() {0, 0, 1, 0, 1, 1, 0, 1}) Is Nothing, "open stroke")
  End Sub
  Public Sub Main()
-  ShellTests() : LoftTests() : InkTests()
+  ShellTests() : MoreHoles() : LoftTests() : InkTests()
   Console.WriteLine("Tests run: " & count & ", Failures: " & failures)
   Environment.ExitCode = failures
  End Sub

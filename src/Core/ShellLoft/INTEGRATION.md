@@ -16,9 +16,12 @@ The shim defines only the fields used here, with no geometry implementation.
 
 Direct calls are Shell.Build(sketch, extrude, shellFeature, optionalHole,
 optionalPrecedingFilletOrChamfer) and Loft.Build(firstSketch, secondSketch,
-loftFeature). Shell accepts one interior through-hole in the floor; its
-wall is deliberately unchanged whether it preceded or followed Shell.
-Multiple holes and blind holes currently return an explicit rebuild error.
+loftFeature). Shell accepts multiple interior floor holes and 2000 bolt-circle/row patterns.
+FloorHoles.Build expands P3 and R1/R2/R3 using modKernel.HoleAt rules.
+P2 is measured down from the exposed pocket floor and clamped to its thickness.
+New floor circles use 64 segments; the legacy single through-hole path retains
+its existing fine sampling. Caps use the reference slit/ear algorithm.
+Walls are deliberately unchanged whether holes precede or follow Shell.
 The caller should pass only the holes and preceding finishes of this body.
 The part adapter assumes one extruded body; multi-body feature association
 belongs in the shared Builder.
