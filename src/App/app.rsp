@@ -1,0 +1,16 @@
+/nologo
+/optionexplicit+
+/optionstrict+
+/target:winexe
+/out:.lane/windows/SolidCraftXP.exe
+/reference:System.dll,System.Drawing.dll,System.Windows.Forms.dll,System.Xml.dll,.lane/windows/SolidCraft.Core.dll
+/imports:System,Microsoft.VisualBasic
+/main:Program
+src/App/Dialogs.vb
+src/App/MainWindow.vb
+src/App/PartWindow.vb
+src/App/Program.vb
+src/App/RemoteControl.vb
+src/App/Skin.vb
+src/App/Stub/PartView.vb
+src/App/Stub/StubBuilder.vb

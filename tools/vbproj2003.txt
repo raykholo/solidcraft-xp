@@ -1,0 +1,4 @@
+The SDK project files let the offline compiler and the Framework reference
+assemblies share the same source. A real 2003 project was XML too, just worse.
+On the period command line, core.rsp and app.rsp contain the source lists.
+Run them from the repository root, after creating .lane/windows.

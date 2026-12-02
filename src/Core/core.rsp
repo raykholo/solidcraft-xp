@@ -1,0 +1,10 @@
+/nologo
+/optionexplicit+
+/optionstrict+
+/target:library
+/out:.lane/windows/SolidCraft.Core.dll
+/reference:System.dll,System.Xml.dll
+/imports:System,Microsoft.VisualBasic
+src/Core/Model/Feature.vb
+src/Core/Model/Part.vb
+src/Core/PartFile.vb

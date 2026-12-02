@@ -1,0 +1,6 @@
+.lane/
+.dotnethome/
+bin/
+obj/
+__pycache__/
+COMMIT_MSG.txt

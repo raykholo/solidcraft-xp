@@ -1,0 +1,221 @@
+Imports System
+Imports System.IO
+Imports System.Text
+Imports System.Net
+Imports System.Net.Sockets
+Imports System.Drawing
+Imports System.Drawing.Imaging
+Imports System.Windows.Forms
+' Same line framing as modRemote: dot-stuffed text, then a single dot line.
+' The UI timer keeps modal dialogs controllable without cross-thread calls.
+Public Class RemoteControl
+    Private host As MainWindow
+    Private listener As TcpListener
+    Private client As TcpClient
+    Private pending As String = ""
+    Private WithEvents timer As New Timer()
+    Private offer As String = "New"
+    Private waitUntil As DateTime = DateTime.MinValue
+    Private Declare Function SetCursorPos Lib "user32.dll" (ByVal x As Integer, ByVal y As Integer) As Boolean
+    Private Declare Sub mouse_event Lib "user32.dll" (ByVal flags As Integer, ByVal x As Integer, ByVal y As Integer, ByVal data As Integer, ByVal extra As IntPtr)
+    Private Declare Function GetDesktopWindow Lib "user32.dll" () As IntPtr
+    Private Declare Function GetWindow Lib "user32.dll" (ByVal h As IntPtr, ByVal relation As Integer) As IntPtr
+    Private Declare Function GetWindowText Lib "user32.dll" Alias "GetWindowTextA" (ByVal h As IntPtr, ByVal text As StringBuilder, ByVal count As Integer) As Integer
+    Private Declare Function GetWindowThreadProcessId Lib "user32.dll" (ByVal h As IntPtr, ByRef process As Integer) As Integer
+    Private Declare Function IsWindowVisible Lib "user32.dll" (ByVal h As IntPtr) As Boolean
+    Private Declare Function GetFocus Lib "user32.dll" () As IntPtr
+    Private Declare Function NativeMessage Lib "user32.dll" Alias "SendMessageA" (ByVal h As IntPtr, ByVal message As Integer, ByVal w As IntPtr, ByVal l As IntPtr) As IntPtr
+    Private Declare Function TextMessage Lib "user32.dll" Alias "SendMessageA" (ByVal h As IntPtr, ByVal message As Integer, ByVal w As IntPtr, ByVal text As String) As IntPtr
+    Private Function NativeWindows(ByVal click As String) As String
+        Dim h As IntPtr = GetWindow(GetDesktopWindow(), 5), result As String = ""
+        Dim process As Integer
+        While h <> IntPtr.Zero
+            GetWindowThreadProcessId(h, process)
+            If process = Diagnostics.Process.GetCurrentProcess().Id And IsWindowVisible(h) Then result &= NativeChildren(h, click)
+            h = GetWindow(h, 2)
+        End While
+        Return result
+    End Function
+    Private Function NativeChildren(ByVal h As IntPtr, ByVal click As String) As String
+        Dim text As New StringBuilder(512)
+        GetWindowText(h, text, text.Capacity)
+        Dim caption As String = text.ToString().Replace("&", "")
+        If click <> "" And String.Compare(caption, click, True) = 0 Then NativeMessage(h, &HF5, IntPtr.Zero, IntPtr.Zero)
+        Dim result As String = ""
+        If caption <> "" Then result = caption & vbLf
+        Dim child As IntPtr = GetWindow(h, 5)
+        While child <> IntPtr.Zero
+            If IsWindowVisible(child) Then result &= NativeChildren(child, click)
+            child = GetWindow(child, 2)
+        End While
+        Return result
+    End Function
+    Public Sub New(ByVal window As MainWindow)
+        host = window : listener = New TcpListener(IPAddress.Loopback, 9898)
+        listener.Start() : timer.Interval = 30 : timer.Start()
+    End Sub
+    Public Sub StopListening()
+        timer.Stop() : listener.Stop()
+        If Not client Is Nothing Then client.Close()
+    End Sub
+    Private Sub Tick(ByVal sender As Object, ByVal e As EventArgs) Handles timer.Tick
+        Try
+            If DateTime.UtcNow < waitUntil Then Return
+            If client Is Nothing Then
+                If listener.Pending() Then client = listener.AcceptTcpClient()
+                Return
+            End If
+            Dim stream As NetworkStream = client.GetStream()
+            If client.Available > 0 Then
+                Dim b(client.Available - 1) As Byte
+                Dim n As Integer = stream.Read(b, 0, b.Length)
+                pending &= Encoding.UTF8.GetString(b, 0, n)
+            ElseIf client.Client.Poll(0, SelectMode.SelectRead) Then
+                client.Close() : client = Nothing : Return
+            End If
+            Dim split As Integer = pending.IndexOf(ChrW(10))
+            If split < 0 Then Return
+            Dim line As String = pending.Substring(0, split).TrimEnd(ChrW(13))
+            pending = pending.Substring(split + 1)
+            ' Reply before opening a modal dialog so the next command can close it.
+            Dim answer As String = "ok"
+            If line = "look" Then
+                answer = NativeWindows("") & Describe(host)
+                If Not Form.ActiveForm Is Nothing AndAlso Not Form.ActiveForm Is host Then answer = Describe(Form.ActiveForm) & vbLf & answer
+            ElseIf line = "rect" Then
+                answer = host.Bounds.ToString()
+            ElseIf line = "features" Then
+                answer = ""
+                Dim p As PartWindow = host.TryPart()
+                If Not p Is Nothing Then
+                    Dim f As Feature
+                    For Each f In p.Model.Features
+                        answer &= f.Kind & " " & f.Name & " errors: none" & vbLf
+                    Next
+                End If
+            ElseIf line.StartsWith("shot ") Then
+                Dim image As New Bitmap(host.Width, host.Height)
+                Dim g As Graphics = Graphics.FromImage(image)
+                g.CopyFromScreen(host.Location, Point.Empty, image.Size)
+                image.Save(line.Substring(5), ImageFormat.Png) : g.Dispose() : image.Dispose()
+            ElseIf line = "help" Then
+                answer = "look | click | doubleclick | rightclick | drag | menu | key | type | how | yes | wait | rect | features | shot | quit"
+            ElseIf line.StartsWith("how ") Then
+                offer = line.Substring(4) : answer = "Use menu Features > " & offer & ". Say yes to open it."
+            End If
+            If line.StartsWith("wait ") Then
+                waitUntil = DateTime.UtcNow.AddMilliseconds(Double.Parse(line.Substring(5), Globalization.CultureInfo.InvariantCulture))
+                pending = "_waitdone" & vbLf & pending
+                Return
+            End If
+            Reply(answer)
+            If line.StartsWith("menu ") Then
+                Dim command As String = line.Substring(line.LastIndexOf(">"c) + 1).Trim().TrimEnd("."c)
+                host.Execute(command)
+            ElseIf line = "yes" Then
+                host.Execute(offer)
+            ElseIf line.StartsWith("type ") Then
+                Dim active As Form = Form.ActiveForm
+                If Not active Is Nothing AndAlso TypeOf active.ActiveControl Is TextBox Then
+                    CType(active.ActiveControl, TextBox).SelectedText = line.Substring(5)
+                Else
+                    TextMessage(GetFocus(), &HC2, New IntPtr(1), line.Substring(5))
+                End If
+            ElseIf line.StartsWith("key ") Then
+                Dim key As String = line.Substring(4).ToLowerInvariant()
+                key = key.Replace("ctrl+", "^").Replace("shift+", "+").Replace("alt+", "%")
+                Select Case key
+                    Case "enter", "tab", "esc", "escape", "left", "right", "up", "down", "f5" : key = "{" & key & "}"
+                End Select
+                SendKeys.Send(key)
+            ElseIf line.StartsWith("click ") Or line.StartsWith("doubleclick ") Or line.StartsWith("rightclick ") Then
+                Dim verb As String = line.Substring(0, line.IndexOf(" "c))
+                Dim target As String = line.Substring(line.IndexOf(" "c) + 1)
+                Dim coords() As String = target.Split(" "c)
+                Dim x As Integer, y As Integer
+                If coords.Length = 2 AndAlso Integer.TryParse(coords(0), x) AndAlso Integer.TryParse(coords(1), y) Then
+                    SetCursorPos(x, y)
+                    MouseClick(verb)
+                Else
+                    Dim found As Boolean = ClickNamed(Form.ActiveForm, target)
+                    If found And verb = "doubleclick" And Not host.TryPart() Is Nothing Then host.TryPart().EditFeature(Me, EventArgs.Empty)
+                    If Not found Then
+                        NativeWindows(target)
+                        host.Execute(target)
+                    End If
+                End If
+            ElseIf line.StartsWith("drag ") Then
+                Dim v() As String = line.Substring(5).Split(" "c)
+                SetCursorPos(Integer.Parse(v(0)), Integer.Parse(v(1)))
+                Dim down As Integer = 2, up As Integer = 4
+                If v.Length > 4 AndAlso v(4) = "right" Then down = 8 : up = 16
+                mouse_event(down, 0, 0, 0, IntPtr.Zero)
+                SetCursorPos(Integer.Parse(v(2)), Integer.Parse(v(3)))
+                mouse_event(up, 0, 0, 0, IntPtr.Zero)
+            ElseIf line = "quit" Then
+                host.Close()
+            End If
+        Catch ex As Exception
+            If Not client Is Nothing Then
+                Try
+                    Reply("error: " & ex.Message)
+                Catch ignored As IOException
+                    client.Close() : client = Nothing
+                End Try
+            End If
+        End Try
+    End Sub
+    Private Sub MouseClick(ByVal verb As String)
+        Dim down As Integer = 2, up As Integer = 4
+        If verb = "rightclick" Then down = 8 : up = 16
+        mouse_event(down, 0, 0, 0, IntPtr.Zero) : mouse_event(up, 0, 0, 0, IntPtr.Zero)
+        If verb = "doubleclick" Then
+            mouse_event(down, 0, 0, 0, IntPtr.Zero) : mouse_event(up, 0, 0, 0, IntPtr.Zero)
+        End If
+    End Sub
+    Private Sub Reply(ByVal answer As String)
+        If answer.StartsWith(".") Then answer = "." & answer
+        Dim b() As Byte = Encoding.UTF8.GetBytes(answer.Replace(vbCr, "").Replace(vbLf & ".", vbLf & "..") & vbLf & "." & vbLf)
+        client.GetStream().Write(b, 0, b.Length)
+    End Sub
+    Private Function Describe(ByVal c As Control) As String
+        Dim text As String = c.Text & vbLf, child As Control
+        If TypeOf c Is TextBox Then text = "Field " & c.Name & ": " & c.Text & vbLf
+        If TypeOf c Is TreeView Then
+            Dim node As TreeNode
+            For Each node In CType(c, TreeView).Nodes
+                text &= "Feature: " & node.Text & vbLf
+            Next
+        End If
+        If TypeOf c Is ToolBar Then
+            Dim button As ToolBarButton
+            For Each button In CType(c, ToolBar).Buttons
+                text &= "Toolbar: " & button.ToolTipText & vbLf
+            Next
+        End If
+        For Each child In c.Controls
+            If child.Visible Then text &= Describe(child)
+        Next
+        Return text
+    End Function
+    Private Function ClickNamed(ByVal c As Control, ByVal name As String) As Boolean
+        If c Is Nothing Then Return False
+        If String.Compare(c.Text.Replace("&", ""), name, True) = 0 And TypeOf c Is Button Then
+            CType(c, Button).PerformClick() : Return True
+        End If
+        If TypeOf c Is TreeView Then
+            Dim node As TreeNode
+            For Each node In CType(c, TreeView).Nodes
+                If String.Compare(node.Text, name, True) = 0 Then
+                    CType(c, TreeView).SelectedNode = node : c.Focus() : Return True
+                End If
+            Next
+        End If
+        If TypeOf c Is TextBox And c.Name = name Then c.Focus() : CType(c, TextBox).SelectAll() : Return True
+        Dim child As Control
+        For Each child In c.Controls
+            If ClickNamed(child, name) Then Return True
+        Next
+        Return False
+    End Function
+End Class

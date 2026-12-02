@@ -1,0 +1,22 @@
+name: Build
+on: [push, pull_request]
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: python3 tools/test_vb2003check.py
+      - run: python3 tools/vb2003check.py src
+      - run: dotnet run --project tests/Core/SolidCraft.Core.Tests.vbproj -f net8.0
+  framework:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - shell: powershell
+        run: tools/ci/build.ps1
