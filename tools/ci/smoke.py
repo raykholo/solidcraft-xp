@@ -309,10 +309,28 @@ def main():
             gag('calvin'); contains(say('look'),'blocked')
             gag('updates'); contains(say('balloon'),'Updates')
             click('balloon'); click('Install')
-            time.sleep(2.5)
-            menu('Help > About'); contains(say('look'),'KB300017'); say('key escape')
+            deadline = time.monotonic() + 15
+            while time.monotonic() < deadline:
+                update_page = say('look')
+                if 'Installed Updates' in update_page and 'KB300017' in update_page:
+                    break
+                time.sleep(.1)
+            contains(update_page,'Installed Updates')
+            contains(update_page,'KB300017')
+            click('Close')
+            menu('Help > About'); contains(say('look'),'KB300017'); say('ok')
             menu('Help > Help and Support Center')
-            say('type shell'); say('key enter'); contains(say('look'),'Shell')
+            say('type shell')
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline:
+                help_page = say('look')
+                items = [line[6:] for line in help_page.splitlines() if line.startswith('Item: ')]
+                if items:
+                    break
+                time.sleep(.1)
+            contains(help_page,'Shell')
+            assert items and items[0].startswith('Shell:'), items
+            click('Close')
             menu('Design > Display Properties'); shot('display-properties')
             for theme in ('Olive','Silver','SolidCraft Classic','Meadow Blue'):
                 click(theme); click('Apply'); contains(say('look'),theme)

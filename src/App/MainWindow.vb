@@ -368,7 +368,13 @@ Public Class MainWindow
             Case "Write these files to CD"
                 Dim wizard As New CdWritingWizard(CdFolder()) : wizard.Show(Me)
             Case "CD Drive" : SendToCd()
-            Case "About" : MessageBox.Show(Me, "SolidCraft XP — eXtra Parts. A parody, made by the authors of SolidCraft 2000." & vbCrLf & ".NET runtime " & Environment.Version.ToString())
+            Case "About"
+                Dim about As String = "SolidCraft XP — eXtra Parts. A parody, made by the authors of SolidCraft 2000." & vbCrLf & ".NET runtime " & Environment.Version.ToString() & vbCrLf & "Installed Updates"
+                Dim update As Object
+                For Each update In GagHost.Security.InstalledUpdates
+                    about &= vbCrLf & CStr(update)
+                Next
+                MessageBox.Show(Me, about)
             Case Else
                 If p Is Nothing Then Return
                 Dim names() As String = {"Rectangle", "Circle", "Extrude", "Revolve", "Hole", "Fillet", "Chamfer"}
@@ -525,7 +531,12 @@ Public Class MainWindow
         Dim d As New DisplayDialog()
         d.BackgroundChoice.Text = BackgroundChoice
         d.AnimationChoice.Checked = MenuAnimation : d.ShadowChoice.Checked = MenuShadows
-        If d.ShowDialog(Me) = DialogResult.OK Then
+        AddHandler d.ApplyRequested, AddressOf ApplyDisplay
+        If d.ShowDialog(Me) = DialogResult.OK Then ApplyDisplay(d, EventArgs.Empty)
+        d.Dispose()
+    End Sub
+    Private Sub ApplyDisplay(ByVal sender As Object, ByVal e As EventArgs)
+            Dim d As DisplayDialog = CType(sender, DisplayDialog)
             MenuAnimation = d.AnimationChoice.Checked : MenuShadows = d.ShadowChoice.Checked
             PaintedMenu.DrawShadows = MenuShadows
             Theme = d.ThemeChoice.Text : BackgroundChoice = d.BackgroundChoice.Text : ApplyTheme()
@@ -538,7 +549,6 @@ Public Class MainWindow
                 End If
             Next
             bar.BackColor = Accent() : WriteSettings()
-        End If
     End Sub
     Public Sub FireGag(ByVal name As String)
         If Not GagHost.CanFire() Then Throw New InvalidOperationException("Gag refused while startup, a dialog or a rebuild is active.")

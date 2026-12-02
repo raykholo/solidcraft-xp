@@ -260,6 +260,7 @@ Public Class UpdateDialog
  End Sub
  Private Sub Installed(ByVal sender As Object, ByVal e As EventArgs)
   clock.Stop() : state.InstallUpdate() : Body.Text = "Installed Updates" & Environment.NewLine & CStr(state.InstalledUpdates(0))
+  NextButton.Hide() : CancelAction.Text = "Close"
  End Sub
  Protected Overrides Sub Dispose(ByVal disposing As Boolean)
   If disposing Then clock.Dispose()
@@ -323,8 +324,16 @@ Public Class HelpCenter
   Text = "Help and Support Center" : Size = New Size(650, 420)
   searcher = New HelpSearch(GetType(HelpCenter).Assembly.GetManifestResourceStream("Help.xml"))
   query.Dock = DockStyle.Top : results.Dock = DockStyle.Fill
-  Controls.Add(results) : Controls.Add(query)
+  Controls.Add(results) : Controls.Add(query) : ActiveControl = query
+  Dim closeButton As New Button() : closeButton.Text = "Close" : closeButton.Dock = DockStyle.Bottom
+  Controls.Add(closeButton) : AddHandler closeButton.Click, AddressOf CloseHelp
   AddHandler query.TextChanged, AddressOf Search
+ End Sub
+ Private Sub CloseHelp(ByVal sender As Object, ByVal e As EventArgs)
+  Close()
+ End Sub
+ Protected Overrides Sub OnShown(ByVal e As EventArgs)
+  MyBase.OnShown(e) : ActiveControl = query : query.Focus()
  End Sub
  Private Sub Search(ByVal sender As Object, ByVal e As EventArgs)
   results.Items.Clear() : results.Items.AddRange(searcher.Search(query.Text).ToArray())

@@ -47,6 +47,7 @@ Public Class ParamsDialog
 End Class
 Public Class DisplayDialog
     Inherits Form
+    Public Event ApplyRequested As EventHandler
     Public ThemeChoice As New ComboBox()
     Public BackgroundChoice As New ComboBox()
     Public AnimationChoice As New CheckBox()
@@ -71,7 +72,12 @@ Public Class DisplayDialog
         Controls.Add(tabs)
         Dim ok As New Button() : ok.Text = "OK" : ok.DialogResult = DialogResult.OK : ok.SetBounds(210, 290, 80, 28)
         Dim cancel As New Button() : cancel.Text = "Cancel" : cancel.DialogResult = DialogResult.Cancel : cancel.SetBounds(300, 290, 80, 28)
+        Dim apply As New Button() : apply.Text = "Apply" : apply.SetBounds(120, 290, 80, 28)
+        Controls.Add(apply) : AddHandler apply.Click, AddressOf ApplyChanges
         Controls.Add(ok) : Controls.Add(cancel) : AcceptButton = ok : CancelButton = cancel
+    End Sub
+    Private Sub ApplyChanges(ByVal sender As Object, ByVal e As EventArgs)
+        RaiseEvent ApplyRequested(Me, EventArgs.Empty)
     End Sub
     Private Sub PreviewChanged(ByVal sender As Object, ByVal e As EventArgs)
         preview.Invalidate()

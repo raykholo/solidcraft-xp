@@ -23,7 +23,11 @@ Public Class RemoteControl
     Private Delegate Sub LineHandler(ByVal request As Request)
     Private description As String = ""
     Public Sub CaptureDescription()
-        description = Describe(host)
+        Dim current As String = Describe(host), window As Form
+        For Each window In Application.OpenForms
+            If Not window Is host AndAlso Not window.IsMdiChild AndAlso window.Visible Then current &= vbLf & Describe(window)
+        Next
+        description = current
     End Sub
     Private offer As String = "New"
     Private waitUntil As DateTime = DateTime.MinValue
@@ -345,6 +349,12 @@ Public Class RemoteControl
             Dim node As TreeNode
             For Each node In CType(c, TreeView).Nodes
                 text &= "Feature: " & node.Text & vbLf
+            Next
+        End If
+        If TypeOf c Is ListBox Then
+            Dim item As Object
+            For Each item In CType(c, ListBox).Items
+                text &= "Item: " & Convert.ToString(item) & vbLf
             Next
         End If
         If TypeOf c Is ToolBar Then
