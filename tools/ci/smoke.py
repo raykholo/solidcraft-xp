@@ -224,15 +224,23 @@ def main():
             menu('Design > Security Center'); shot('security-center')
             contains(say('tray'),'red')
             click('Cancel')  # Close Security Center before invoking another gag.
+            openpart(root/'tests/fixtures/firewall.scxp')
             gag('firewall')
             before=say('features'); say('yes')  # Alert: Yes means Keep Blocking.
             assert say('features') == before
             gag('firewall'); say('no')  # Alert: No means Unblock.
+            click('Ref'); say('type 2')  # Extrude1 in the firewall fixture.
+            click('P1'); say('type 1')   # Radius fits the 10 mm box.
             click('OK')  # Accept the Fillet parameters after unblocking.
             after = say('features')
             assert after != before
             assert len(after.splitlines()) == len(before.splitlines()) + 1, (before, after)
-            gag('scan'); contains(say('look'),'0 open edges')
+            assert 'error' not in after.lower(), after
+            # The contract's clean scan is of a known-good sample part.
+            openpart(root/'samples/Filleted Plate.sc2')
+            gag('scan')
+            report = say('look')
+            contains(report,'0 viruses found. 0 open edges. 0 inside-out faces. 0 features with rebuild errors.')
             click('OK')
             gag('messenger'); contains(say('balloon'),'signed in')
             rect=say('rect'); gag('nudge'); time.sleep(1.5)

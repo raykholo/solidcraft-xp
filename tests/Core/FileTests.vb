@@ -9,6 +9,18 @@ Public Class FileTests
     Private Shared Sub Check(ByVal value As Boolean, ByVal message As String)
         If Not value Then Throw New Exception(message)
     End Sub
+    <Test()> Public Sub FirewallSmokeFixture()
+        Dim p As Part = PartFile.Load("tests/fixtures/firewall.scxp")
+        Dim built As BuildResult = Builder.Build(p)
+        Check(built.Errors.Count = 0 And MeshCheck.IsClosed(built.Mesh), "Firewall box must be clean")
+        Check(Math.Abs(MeshCheck.Volume(built.Mesh) - 1000) < 0.000001, "Firewall box volume")
+        Dim f As New Feature()
+        f.Kind = 6 : f.Name = "Fillet3" : f.Ref = 2 : f.P1 = 1
+        p.Features.Add(f) : built = Builder.Build(p)
+        Check(built.Errors.Count = 0, "Unblocked smoke fillet must rebuild")
+        Check(MeshCheck.IsClosed(built.Mesh), "Unblocked smoke fillet must remain closed")
+        Check(MeshCheck.Volume(built.Mesh) > 900 And MeshCheck.Volume(built.Mesh) < 1000, "Fillet must remove material")
+    End Sub
     <Test()> Public Sub Samples()
         Dim lines() As String = File.ReadAllLines("tests/fixtures/samples.rows.txt")
         Dim p As Part = Nothing, index As Integer

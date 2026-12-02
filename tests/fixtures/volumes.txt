@@ -10,3 +10,5 @@ XP revolve = 188192.90943275637
 XP hole pattern = 23247.228362268976
 XP chosen chamfer = 23920
 XP tray = 9790.076900245165
+# Firewall smoke fixture: 10 mm cube before the unblocked fillet.
+firewall.scxp = 1000
