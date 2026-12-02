@@ -31,7 +31,7 @@ class Remote:
                 raise RuntimeError('Remote closed during '+command)
             line = raw.decode('utf-8').rstrip('\r\n')
             if line == '.': break
-            lines.append(line)
+            lines.append(line[1:] if line.startswith('..') else line)
         text = '\n'.join(lines)
         self.log.write('> '+command+'\n'+text+'\n'); self.log.flush()
         if text.lower().startswith('error'):

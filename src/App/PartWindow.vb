@@ -8,10 +8,13 @@ Public Class PartWindow
     Public Dirty As Boolean
     Public Tree As New TreeView()
     Private props As New ListView()
+    Private fallbackTip As ToolTip
+    Private fallbackMessage As String = ""
     Public ViewControl As New PipesControl()
     Public Result As New BuildResult()
     Public View As IPartView = viewControl
     Public Sub New()
+        ViewControl.IdleSeconds = MainWindow.IdleMinutes * 60
         Dim arg As String
         For Each arg In Environment.GetCommandLineArgs()
             If arg.ToUpperInvariant().StartsWith("/IDLE:") Then ViewControl.IdleSeconds = Integer.Parse(arg.Substring(6))
@@ -32,9 +35,16 @@ Public Class PartWindow
     Private Sub Picked(ByVal id As Integer)
         If id > 0 And id <= Tree.Nodes.Count Then Tree.SelectedNode = Tree.Nodes(id - 1)
     End Sub
+    Protected Overrides Sub OnShown(ByVal e As EventArgs)
+        MyBase.OnShown(e)
+        If fallbackMessage <> "" Then Fallback(fallbackMessage)
+    End Sub
     Private Sub Fallback(ByVal message As String)
-        Dim tip As New ToolTip()
-        tip.SetToolTip(ViewControl, message)
+        fallbackMessage = message
+        If Not Visible Then Return
+        fallbackTip = New ToolTip()
+        fallbackTip.IsBalloon = True
+        fallbackTip.Show(message, ViewControl, 20, 20, 10000)
         Text = Model.Title & " - " & message
     End Sub
     Public Sub RefreshPart()

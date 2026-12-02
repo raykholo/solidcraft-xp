@@ -6,9 +6,14 @@ Imports System.Collections
 Imports System.Xml
 Public Class MainWindow
     Inherits SkinForm
+    Implements IMessageFilter
+    Private menus As New MainMenu()
+    Private commandBar As New Panel()
+    Public Shared IdleMinutes As Integer = 5
     Public Recent As New ArrayList()
     Public Usage As New Hashtable()
     Private bar As New Panel()
+    Private clock As New Label()
     Private tasks As New GradientPanel()
     Private WithEvents paneTimer As New Timer()
     Private paneTargets As New Hashtable()
@@ -25,7 +30,8 @@ Public Class MainWindow
     Public Sub New()
         Text = "SolidCraft XP Professional" : Width = 1024 : Height = 768 : IsMdiContainer = True
         ReadSettings() : ApplyTheme()
-        Dim menus As New MainMenu()
+        commandBar.Dock = DockStyle.Top : commandBar.Height = 26
+        Dim menuX As Integer = 0
         Dim group As String
         For Each group In New String() {"File", "Sketch", "Features", "View", "Help"}
             Dim parent As New PaintedMenu(group, Nothing)
@@ -51,7 +57,13 @@ Public Class MainWindow
         childClose = New PaintedMenu("X", AddressOf ChildCaption)
         menus.MenuItems.Add(childMin) : menus.MenuItems.Add(childRestore) : menus.MenuItems.Add(childClose)
         childMin.Visible = False : childRestore.Visible = False : childClose.Visible = False
-        Menu = menus
+        Dim top As MenuItem
+        For Each top In menus.MenuItems
+            Dim b As New Button() : b.Text = "&" & top.Text : b.Tag = top
+            b.FlatStyle = FlatStyle.Flat : b.SetBounds(menuX, 0, 80, 26)
+            b.Visible = top.Visible : menuX += 80
+            AddHandler b.Click, AddressOf OpenCommandMenu : commandBar.Controls.Add(b)
+        Next
         tools.Dock = DockStyle.Top : tools.Appearance = ToolBarAppearance.Flat : tools.ButtonSize = New Size(24, 24)
         Dim images As New ImageList() : images.ImageSize = New Size(24, 24) : images.ColorDepth = ColorDepth.Depth32Bit
         Dim command As String
@@ -74,17 +86,72 @@ Public Class MainWindow
         AddHandler design.Paint, AddressOf DrawDesignLogo
         design.Font = New Font("Tahoma", 10, FontStyle.Bold Or FontStyle.Italic) : design.Dock = DockStyle.Left : design.Width = 100
         AddHandler design.Click, AddressOf DesignClick : bar.Controls.Add(design)
-        Dim clock As New Label() : clock.Text = DateTime.Now.ToString("HH:mm") : clock.Dock = DockStyle.Right : clock.Width = 70 : clock.ForeColor = Color.White
+        clock.Text = DateTime.Now.ToString("HH:mm") : clock.Dock = DockStyle.Right : clock.Width = 70 : clock.ForeColor = Color.White
         bar.Controls.Add(clock)
-        Controls.Add(tasks) : Controls.Add(tools) : Controls.Add(bar)
+        Dim tray As New Label() : tray.Text = "SC" : tray.Name = "NotificationArea"
+        tray.TextAlign = ContentAlignment.MiddleCenter : tray.ForeColor = Color.White
+        tray.BackColor = Color.SteelBlue : tray.Width = 42 : tray.Dock = DockStyle.Right
+        bar.Controls.Add(tray)
+        Controls.Add(tasks) : Controls.Add(tools) : Controls.Add(bar) : Controls.Add(commandBar)
+        commandBar.SendToBack()
+        Application.AddMessageFilter(Me)
+        AddHandler Shown, AddressOf WindowShown
         AddHandler MdiChildActivate, AddressOf ActiveChanged
         AddHandler FormClosing, AddressOf OnClosingSettings
         Dim arg As String
         For Each arg In Environment.GetCommandLineArgs()
             If arg.ToUpperInvariant() = "/REMOTE" Then remote = New RemoteControl(Me)
-            If File.Exists(arg) And (Path.GetExtension(arg).ToLowerInvariant() = ".scxp" Or Path.GetExtension(arg).ToLowerInvariant() = ".sc2" Or Path.GetExtension(arg).ToLowerInvariant() = ".sc98") Then OpenPart(arg)
+            If File.Exists(arg) And (Path.GetExtension(arg).ToLowerInvariant() = ".scxp" Or Path.GetExtension(arg).ToLowerInvariant() = ".sc2" Or Path.GetExtension(arg).ToLowerInvariant() = ".sc98") Then pendingFiles.Add(arg)
         Next
     End Sub
+    Private pendingFiles As New ArrayList()
+    Private Sub WindowShown(ByVal sender As Object, ByVal e As EventArgs)
+        Dim area As Rectangle = Screen.FromControl(Me).WorkingArea
+        Size = New Size(Math.Min(Width, area.Width), Math.Min(Height, area.Height))
+        Location = New Point(Math.Max(area.Left, Math.Min(Left, area.Right - Width)), Math.Max(area.Top, Math.Min(Top, area.Bottom - Height)))
+        Dim file As String
+        For Each file In pendingFiles
+            OpenPart(file)
+        Next
+        pendingFiles.Clear()
+    End Sub
+    Private Sub OpenCommandMenu(ByVal sender As Object, ByVal e As EventArgs)
+        Dim b As Button = CType(sender, Button), popup As New ContextMenu()
+        Dim parent As MenuItem = CType(b.Tag, MenuItem)
+        While parent.MenuItems.Count > 0
+            popup.MenuItems.Add(parent.MenuItems(0))
+        End While
+        Try
+            popup.Show(b, New Point(0, b.Height))
+        Finally
+            While popup.MenuItems.Count > 0
+                parent.MenuItems.Add(popup.MenuItems(0))
+            End While
+            popup.Dispose()
+        End Try
+    End Sub
+    Protected Overrides Function ProcessCmdKey(ByRef msg As Message, ByVal keyData As Keys) As Boolean
+        If keyData = (Keys.Control Or Keys.O) Then Execute("Open") : Return True
+        If keyData = (Keys.Control Or Keys.N) Then Execute("New") : Return True
+        If keyData = (Keys.Control Or Keys.S) Then Execute("Save") : Return True
+        If keyData = Keys.Menu Then commandBar.Controls(0).Focus() : Return True
+        Dim b As Button
+        For Each b In commandBar.Controls
+            If keyData = (Keys.Alt Or CType(AscW(b.Text.Substring(1, 1).ToUpperInvariant()), Keys)) Or (keyData = Keys.F10 And b Is commandBar.Controls(0)) Then
+                b.PerformClick() : Return True
+            End If
+        Next
+        Return MyBase.ProcessCmdKey(msg, keyData)
+    End Function
+    Public Function PreFilterMessage(ByRef m As Message) As Boolean Implements IMessageFilter.PreFilterMessage
+        If (m.Msg >= &H100 And m.Msg <= &H109) Or (m.Msg >= &H200 And m.Msg <= &H20E) Then
+            Dim child As Form
+            For Each child In MdiChildren
+                If TypeOf child Is PartWindow Then CType(child, PartWindow).ViewControl.NotifyInput()
+            Next
+        End If
+        Return False
+    End Function
     Private Sub ExpandMenu(ByVal sender As Object, ByVal e As EventArgs)
         Dim item As MenuItem = CType(sender, MenuItem), sibling As MenuItem
         For Each sibling In item.Parent.MenuItems
@@ -96,8 +163,8 @@ Public Class MainWindow
         Return File.Exists(path)
     End Function
     Private Sub AddGroup(ByVal title As String, ByVal entries() As String, ByRef y As Integer)
-        Dim group As New Panel() : group.SetBounds(8, y, 194, 30 + entries.Length * 27)
-        Dim head As New Button() : head.Text = title & "   ^" : head.SetBounds(0, 0, 194, 26)
+        Dim group As New Panel() : group.BackColor = Color.FromArgb(225, 234, 251) : group.SetBounds(8, y, 194, 30 + entries.Length * 27)
+        Dim head As New TaskHeader() : head.Text = title & "   ^" : head.SetBounds(0, 0, 194, 26)
         AddHandler head.Click, AddressOf CollapseGroup
         group.Controls.Add(head)
         Dim i As Integer
@@ -116,6 +183,8 @@ Public Class MainWindow
         If Environment.CommandLine.ToUpperInvariant().IndexOf("/FAST") >= 0 Then p.Height = target
     End Sub
     Private Sub PaneTick(ByVal sender As Object, ByVal e As EventArgs) Handles paneTimer.Tick
+        clock.Text = DateTime.Now.ToString("HH:mm")
+        If Not remote Is Nothing Then remote.CaptureDescription()
         Dim group As Panel, y As Integer = 8
         For Each group In tasks.Controls
             If paneTargets.ContainsKey(group) Then
@@ -384,6 +453,7 @@ Public Class MainWindow
     Private Sub ReadSettings()
         Try
             Dim d As New XmlDocument() : d.Load(Path.Combine(settingsPath, "settings.xml"))
+            If d.DocumentElement.HasAttribute("idleMinutes") Then IdleMinutes = Math.Max(0, Integer.Parse(d.DocumentElement.GetAttribute("idleMinutes")))
             Theme = d.DocumentElement.GetAttribute("theme") : BackgroundChoice = d.DocumentElement.GetAttribute("background")
             MenuAnimation = d.DocumentElement.GetAttribute("menuAnimation") <> "false"
             MenuShadows = d.DocumentElement.GetAttribute("menuShadows") <> "false" : PaintedMenu.DrawShadows = MenuShadows
@@ -401,6 +471,7 @@ Public Class MainWindow
         Dim d As New XmlDocument() : Dim root As XmlElement = d.CreateElement("settings")
         root.SetAttribute("menuAnimation", MenuAnimation.ToString().ToLowerInvariant())
         root.SetAttribute("menuShadows", MenuShadows.ToString().ToLowerInvariant())
+        root.SetAttribute("idleMinutes", CStr(IdleMinutes))
         root.SetAttribute("theme", Theme) : root.SetAttribute("background", BackgroundChoice)
         Dim recentPath As String
         For Each recentPath In Recent
@@ -413,6 +484,7 @@ Public Class MainWindow
         d.AppendChild(root) : d.Save(Path.Combine(settingsPath, "settings.xml"))
     End Sub
     Private Sub OnClosingSettings(ByVal sender As Object, ByVal e As FormClosingEventArgs)
+        Application.RemoveMessageFilter(Me)
         WriteSettings()
         If Not remote Is Nothing Then remote.StopListening()
     End Sub

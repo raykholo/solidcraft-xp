@@ -13,7 +13,18 @@ Public Class RemoteControl
     Private listener As TcpListener
     Private client As TcpClient
     Private pending As String = ""
-    Private WithEvents timer As New Timer()
+    Private timer As System.Threading.Timer
+    Private stopping As Boolean
+    Private Class Request
+        Public Line As String
+        Public State As Integer
+        Public Started As New System.Threading.ManualResetEvent(False)
+    End Class
+    Private Delegate Sub LineHandler(ByVal request As Request)
+    Private description As String = ""
+    Public Sub CaptureDescription()
+        description = Describe(host)
+    End Sub
     Private offer As String = "New"
     Private waitUntil As DateTime = DateTime.MinValue
     Private Declare Function SetCursorPos Lib "user32.dll" (ByVal x As Integer, ByVal y As Integer) As Boolean
@@ -23,11 +34,31 @@ Public Class RemoteControl
     Private Declare Function GetWindowText Lib "user32.dll" Alias "GetWindowTextA" (ByVal h As IntPtr, ByVal text As StringBuilder, ByVal count As Integer) As Integer
     Private Declare Function GetWindowThreadProcessId Lib "user32.dll" (ByVal h As IntPtr, ByRef process As Integer) As Integer
     Private Declare Function IsWindowVisible Lib "user32.dll" (ByVal h As IntPtr) As Boolean
+    Private Declare Function PostMessage Lib "user32.dll" Alias "PostMessageA" (ByVal h As IntPtr, ByVal message As Integer, ByVal w As IntPtr, ByVal l As IntPtr) As Boolean
     Private Declare Function GetFocus Lib "user32.dll" () As IntPtr
     Private Declare Function NativeMessage Lib "user32.dll" Alias "SendMessageA" (ByVal h As IntPtr, ByVal message As Integer, ByVal w As IntPtr, ByVal l As IntPtr) As IntPtr
     Private Declare Function TextMessage Lib "user32.dll" Alias "SendMessageA" (ByVal h As IntPtr, ByVal message As Integer, ByVal w As IntPtr, ByVal text As String) As IntPtr
+    Private Declare Function GetForegroundWindow Lib "user32.dll" () As IntPtr
+    Private Declare Function GetClassName Lib "user32.dll" Alias "GetClassNameA" (ByVal h As IntPtr, ByVal text As StringBuilder, ByVal count As Integer) As Integer
+    Private Function AnswerDialog(ByVal button As String) As Boolean
+        Dim h As IntPtr = GetWindow(GetDesktopWindow(), 5), process As Integer
+        While h <> IntPtr.Zero
+            GetWindowThreadProcessId(h, process)
+            Dim kind As New StringBuilder(128)
+            GetClassName(h, kind, kind.Capacity)
+            If process = Diagnostics.Process.GetCurrentProcess().Id And IsWindowVisible(h) And kind.ToString() = "#32770" Then
+                NativeChildren(h, button)
+                If button = "yes" Then NativeChildren(h, "OK")
+                Return True
+            End If
+            h = GetWindow(h, 2)
+        End While
+        Return False
+    End Function
     Private Function NativeWindows(ByVal click As String) As String
-        Dim h As IntPtr = GetWindow(GetDesktopWindow(), 5), result As String = ""
+        Dim active As New StringBuilder(512)
+        GetWindowText(GetForegroundWindow(), active, active.Capacity)
+        Dim h As IntPtr = GetWindow(GetDesktopWindow(), 5), result As String = "Active window: " & active.ToString() & vbLf
         Dim process As Integer
         While h <> IntPtr.Zero
             GetWindowThreadProcessId(h, process)
@@ -40,9 +71,11 @@ Public Class RemoteControl
         Dim text As New StringBuilder(512)
         GetWindowText(h, text, text.Capacity)
         Dim caption As String = text.ToString().Replace("&", "")
-        If click <> "" And String.Compare(caption, click, True) = 0 Then NativeMessage(h, &HF5, IntPtr.Zero, IntPtr.Zero)
+        If click <> "" And String.Compare(caption, click, True) = 0 Then PostMessage(h, &HF5, IntPtr.Zero, IntPtr.Zero)
         Dim result As String = ""
-        If caption <> "" Then result = caption & vbLf
+        Dim kind As New StringBuilder(128)
+        GetClassName(h, kind, kind.Capacity)
+        result = kind.ToString() & ": " & caption & vbLf
         Dim child As IntPtr = GetWindow(h, 5)
         While child <> IntPtr.Zero
             If IsWindowVisible(child) Then result &= NativeChildren(child, click)
@@ -51,14 +84,25 @@ Public Class RemoteControl
         Return result
     End Function
     Public Sub New(ByVal window As MainWindow)
-        host = window : listener = New TcpListener(IPAddress.Loopback, 9898)
-        listener.Start() : timer.Interval = 30 : timer.Start()
+        host = window : CaptureDescription()
+        listener = New TcpListener(IPAddress.Loopback, 9898)
+        listener.Start() : timer = New System.Threading.Timer(AddressOf Tick, Nothing, 30, 30)
     End Sub
     Public Sub StopListening()
-        timer.Stop() : listener.Stop()
+        stopping = True : timer.Dispose() : listener.Stop()
         If Not client Is Nothing Then client.Close()
     End Sub
-    Private Sub Tick(ByVal sender As Object, ByVal e As EventArgs) Handles timer.Tick
+    Private Sub Tick(ByVal state As Object)
+        If stopping Then Return
+        If Not System.Threading.Monitor.TryEnter(Me) Then Return
+        Try
+            ReadCommand()
+        Catch ex As Exception
+        Finally
+            System.Threading.Monitor.Exit(Me)
+        End Try
+    End Sub
+    Private Sub ReadCommand()
         Try
             If DateTime.UtcNow < waitUntil Then Return
             If client Is Nothing Then
@@ -77,6 +121,35 @@ Public Class RemoteControl
             If split < 0 Then Return
             Dim line As String = pending.Substring(0, split).TrimEnd(ChrW(13))
             pending = pending.Substring(split + 1)
+            If line.StartsWith("wait ") Then
+                waitUntil = DateTime.UtcNow.AddMilliseconds(Double.Parse(line.Substring(5), Globalization.CultureInfo.InvariantCulture))
+                pending = "_waitdone" & vbLf & pending : Return
+            End If
+            If line = "look" Then
+                Reply(NativeWindows("") & description) : Return
+            End If
+            If line = "yes" Or line = "no" Or line = "ok" Or line = "click OK" Then
+                Dim button As String = line
+                If line = "click OK" Then button = "ok"
+                If AnswerDialog(button) Then Reply("ok") : Return
+                If line <> "yes" Then Reply("ok") : Return
+            End If
+            Dim request As New Request() : request.Line = line
+            host.BeginInvoke(New LineHandler(AddressOf Dispatch), New Object() {request})
+            If Not request.Started.WaitOne(2000, False) Then
+                If System.Threading.Interlocked.CompareExchange(request.State, 2, 0) = 0 Then Reply("error: UI timeout")
+            End If
+        Catch ex As Exception
+            If Not client Is Nothing Then Reply("error: " & ex.Message)
+        End Try
+    End Sub
+    Private Sub Dispatch(ByVal request As Request)
+        If System.Threading.Interlocked.CompareExchange(request.State, 1, 0) <> 0 Then Return
+        request.Started.Set()
+        HandleLine(request.Line)
+    End Sub
+    Private Sub HandleLine(ByVal line As String)
+        Try
             ' Reply before opening a modal dialog so the next command can close it.
             Dim answer As String = "ok"
             If line = "look" Then

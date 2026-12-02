@@ -157,3 +157,24 @@ Public Class GradientPanel
         e.Graphics.FillRectangle(b, ClientRectangle) : b.Dispose()
     End Sub
 End Class
+
+Public Class TaskHeader
+    Inherits Button
+    Protected Overrides Sub OnPaint(ByVal e As PaintEventArgs)
+        e.Graphics.Clear(Parent.BackColor)
+        Dim path As New GraphicsPath()
+        path.AddArc(0, 0, 12, 12, 180, 90)
+        path.AddArc(Width - 13, 0, 12, 12, 270, 90)
+        path.AddLine(Width - 1, 6, Width - 1, Height)
+        path.AddLine(Width - 1, Height, 0, Height) : path.CloseFigure()
+        Dim fill As New LinearGradientBrush(ClientRectangle, Color.White, Color.FromArgb(220, 231, 250), 0.0F)
+        e.Graphics.FillPath(fill, path) : fill.Dispose() : path.Dispose()
+        e.Graphics.DrawString(Text.TrimEnd(" "c, "^"c), Font, Brushes.MidnightBlue, 10, 6)
+        e.Graphics.FillEllipse(Brushes.White, Width - 23, 5, 17, 17)
+        Dim pen As New Pen(Color.SteelBlue, 2)
+        Dim y As Integer = 13
+        If Parent.Height <= 26 Then y = 9
+        e.Graphics.DrawLines(pen, New Point() {New Point(Width - 19, y), New Point(Width - 15, 22 - y), New Point(Width - 11, y)})
+        pen.Dispose()
+    End Sub
+End Class
