@@ -122,3 +122,16 @@ Release publication requires owner review; a tag prepares a candidate.
 MIT. See LICENSE and NOTICE. SolidCraft 2000 and 98 code is ported with the
 same licence. Setup is compiled with Inno Setup, which is distributed under
 its own licence and is not part of this repository.
+
+## Messenger on your network
+
+Tools > Options > Messenger has one extra box: “Let SolidCraft XP computers
+on my network find me”. It starts unchecked each session. Leave it that way
+and Messenger remains a small gathering of imaginary colleagues.
+
+Turn it on on both computers to see user and machine names beside the usual
+contacts. Select a real contact and choose Send a part or Nudge. Parts travel
+on your private network, on port 9899; no account or Internet service is used.
+The other person chooses Accept or Decline. Accepted parts, at most 1 MB,
+go into My Documents\SolidCraft XP\My Received Files, with an offer to open
+them. Your firewall may ask first. It has also noticed you have colleagues.

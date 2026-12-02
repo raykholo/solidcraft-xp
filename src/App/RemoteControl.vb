@@ -197,6 +197,18 @@ Public Class RemoteControl
                 If host.TryPart() Is Nothing Then Throw New InvalidOperationException("No active part")
                 answer = "0"
                 If Not host.TryPart() Is Nothing Then answer = MeshCheck.Volume(Builder.Build(host.TryPart().Model).Mesh).ToString("R", Globalization.CultureInfo.InvariantCulture)
+            ElseIf line = "lan on" Then
+                host.NetworkMessenger.Start()
+            ElseIf line = "lan off" Then
+                host.NetworkMessenger.StopService()
+            ElseIf line = "lan self" Then
+                host.NetworkMessenger.Send("127.0.0.1", 3)
+            ElseIf line = "lan received" Then
+                answer = host.NetworkMessenger.LastReceived
+            ElseIf line = "lan nudge" Then
+                host.NetworkMessenger.Send("127.0.0.1", 2)
+            ElseIf line = "lan status" Then
+                answer = host.NetworkMessenger.Enabled.ToString()
             ElseIf line = "features" Then
                 answer = ""
                 Dim p As PartWindow = host.TryPart()

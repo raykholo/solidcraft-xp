@@ -28,3 +28,5 @@ src\Core\ShellLoft\MeshWriter.vb
 src\Core\ShellLoft\Outline.vb
 src\Core\ShellLoft\Shell.vb
 src\Core\ShellLoft\ShellLoftBuilder.vb
+
+src\Core\Lan\Packet.vb

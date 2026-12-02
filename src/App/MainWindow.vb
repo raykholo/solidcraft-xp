@@ -9,6 +9,7 @@ Imports SolidCraft.AppGags
 Public Class MainWindow
     Inherits SkinForm
     Implements IMessageFilter
+    Public NetworkMessenger As LanService
     Public GagHost As GagController
     Public ProductKey As String = ProductKeys.Sticker
     Private activation As New ActivationClock(DateTime.Today)
@@ -36,6 +37,7 @@ Public Class MainWindow
     Public BackgroundChoice As String = "Meadow"
     Public Sub New()
         Text = "SolidCraft XP Professional" : Width = 1024 : Height = 768 : IsMdiContainer = True
+        NetworkMessenger = New LanService(Me)
         ReadSettings() : ApplyTheme()
         Dim context As New ContextMenu()
         context.MenuItems.Add(New MenuItem("Show all buttons", AddressOf ShowTools))
@@ -51,7 +53,7 @@ Public Class MainWindow
         commandBar.Dock = DockStyle.Top : commandBar.Height = 26
         Dim menuX As Integer = 0
         Dim group As String
-        For Each group In New String() {"File", "Edit", "Sketch", "Features", "View", "Help"}
+        For Each group In New String() {"File", "Edit", "Sketch", "Features", "View", "Tools", "Help"}
             Dim parent As New PaintedMenu(group, Nothing)
             menus.MenuItems.Add(parent)
             Dim entries As String = ""
@@ -61,6 +63,7 @@ Public Class MainWindow
                 Case "Sketch" : entries = "Rectangle|Circle"
                 Case "Features" : entries = "Extrude|Revolve|Hole|Fillet|Chamfer|Shell|Loft"
                 Case "View" : entries = "Wireframe|Flat|Smooth|Shaded with Edges|Display Properties|Large icons|Show text labels"
+                Case "Tools" : entries = "Options"
                 Case "Help" : entries = "About|Installed Updates|Help and Support|Tour|Activate|Install Service Pack 2|Security Center|Messenger"
             End Select
             Dim entry As String
@@ -352,6 +355,7 @@ Public Class MainWindow
                 Next
             Case "Help and Support" : Gags.ShowHelp(Me)
             Case "Tour" : Gags.ShowTour(Me)
+            Case "Options" : ShowLanOptions()
             Case "Messenger" : Gags.ShowMessenger(Me)
             Case "Installed Updates" : Gags.ShowInstalledUpdates(Me, GagHost.Security)
             Case "Activate" : Gags.ShowActivation(Me, activation, ProductKey)
@@ -395,6 +399,31 @@ Public Class MainWindow
                     End If
                 End If
         End Select
+    End Sub
+    Private Sub ShowLanOptions()
+        Dim dialog As New Form(), check As New CheckBox()
+        dialog.Text = "Options - Messenger" : dialog.Size = New Size(480, 130)
+        check.Text = "Let SolidCraft XP computers on my network find me"
+        check.Dock = DockStyle.Top : check.Checked = NetworkMessenger.Enabled
+        dialog.Controls.Add(check)
+        AddHandler check.CheckedChanged, AddressOf ToggleLan
+        dialog.ShowDialog(Me) : dialog.Dispose()
+    End Sub
+    Private Sub ToggleLan(ByVal sender As Object, ByVal e As EventArgs)
+        Try
+            If CType(sender, CheckBox).Checked Then
+                NetworkMessenger.Start()
+            Else
+                NetworkMessenger.StopService()
+            End If
+        Catch ex As Exception
+            CType(sender, CheckBox).Checked = False
+            MessageBox.Show(Me, ex.Message, "Messenger")
+        End Try
+    End Sub
+    Protected Overrides Sub OnFormClosed(ByVal e As FormClosedEventArgs)
+        NetworkMessenger.StopService()
+        MyBase.OnFormClosed(e)
     End Sub
     Public Function TryPart() As PartWindow
         If TypeOf ActiveMdiChild Is PartWindow Then Return CType(ActiveMdiChild, PartWindow)

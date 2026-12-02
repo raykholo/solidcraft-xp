@@ -10,6 +10,9 @@ Public Class PartFile
     Private Shared ReadOnly Fields() As String = {"kind", "name", "x", "y", "z", "p1", "p2", "p3", "ref", "suppressed", "info", "r1", "r2", "r3"}
     Public Shared Function Load(ByVal path As String) As Part
         Dim stream As New FileStream(path, FileMode.Open, FileAccess.Read)
+        Return ReadStream(stream, path)
+    End Function
+    Public Shared Function ReadStream(ByVal stream As Stream, ByVal path As String) As Part
         Try
             Dim signature(3) As Byte
             stream.Read(signature, 0, 4)
@@ -18,7 +21,10 @@ Public Class PartFile
             If magic = "SC98" Or magic = "SC2K" Then Return ReadOld(stream, magic)
             Dim doc As New XmlDocument()
             doc.XmlResolver = Nothing
-            doc.Load(stream)
+            Dim reader As New XmlTextReader(stream)
+            reader.DtdProcessing = DtdProcessing.Prohibit
+            reader.XmlResolver = Nothing
+            doc.Load(reader)
             Dim root As XmlElement = doc.DocumentElement
             If root.LocalName <> "part" Or root.NamespaceURI <> "urn:solidcraft-xp:part:1" Then Throw New InvalidDataException()
             Dim p As New Part()

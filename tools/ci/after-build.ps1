@@ -8,7 +8,9 @@ function Checked([scriptblock]$Command) {
 Checked { python tools/test_mkiso.py }
 Checked { python tools/mksetupart.py }
 if (-not $SkipSmoke) {
-    Checked { python tools/ci/smoke.py "$Out/SolidCraftXP.exe" shots }
+    New-Item -ItemType Directory -Force shots | Out-Null
+    Checked { python tests/NoNetworkTest.py "$Out/SolidCraftXP.exe" shots/no-network.log }
+    Checked { python tools/ci/smoke.py "$Out/SolidCraftXP.exe" shots --lan }
 }
 if (-not $Release) { return }
 # Install Inno Setup 5.6.1 in the runner image; never substitute a newer version.

@@ -7,7 +7,7 @@ Screenshots and green CI precede publication. The owner decides when.
 1.1:
 - Media Center Edition: keyboard navigation, large part thumbnails and slideshow.
 - Tablet PC Edition: ink dimensions and the Input Panel.
-- Messenger LAN part sharing, explicitly enabled; never background discovery.
+Done (1.1, opt-in): Messenger LAN discovery, Send a part and real nudges.
 
 Later: more sketches and a more general modelling kernel. The 64-feature
 limit can retire when someone makes a part with 65 features.
