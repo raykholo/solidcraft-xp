@@ -196,6 +196,9 @@ Public Class GagController
   Dim dialog As New CrashDialog(technical, Not failure Is Nothing)
   dialog.Show(owner)
  End Sub
+ Public Function CalvinCooldown() As Double
+  Return Rules.SecondsUntilTip((DateTime.Now - started).TotalSeconds)
+ End Function
  Public Sub TriggerCalvin(ByVal action As String, ByVal text As String, ByVal firstSketch As Boolean)
   If Not CanFire() OrElse Not Scheduler.Allows("CALVIN") Then Return
   Dim tip As String = Rules.Trigger(action, text, (DateTime.Now - started).TotalSeconds, firstSketch)

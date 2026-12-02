@@ -97,7 +97,7 @@ Public Class RenameDialog
     End Property
     Public Sub New(ByVal value As String)
         Text = "Rename feature" : Size = New Size(320, 140)
-        input.Text = value : input.Dock = DockStyle.Top : Controls.Add(input)
+        input.Name = "FeatureName" : input.Text = value : input.Dock = DockStyle.Top : Controls.Add(input)
         Dim ok As New Button() : ok.Text = "OK" : ok.Dock = DockStyle.Bottom
         ok.DialogResult = DialogResult.OK : Controls.Add(ok) : AcceptButton = ok
     End Sub

@@ -43,6 +43,9 @@ Public Class CalvinRules
  Public DisabledTips As New Hashtable()
  Private undos As New Queue()
  Private last As Double = -60
+ Public Function SecondsUntilTip(ByVal seconds As Double) As Double
+  Return Math.Max(0, last + 60 - seconds)
+ End Function
  Public Function Trigger(ByVal action As String, ByVal text As String, ByVal seconds As Double, ByVal firstSketch As Boolean) As String
   If HiddenForSession Then Return ""
   Dim tip As String = ""
@@ -61,7 +64,7 @@ Public Class CalvinRules
     tip = "Fillets are hard. Try a smaller radius, like 0."
   End Select
   If tip = "" Or DisabledTips.ContainsKey(tip) Then Return ""
-  If seconds - last < 60 Then Return Blocked
+  If SecondsUntilTip(seconds) > 0 Then Return Blocked
   last = seconds
   Return tip
  End Function

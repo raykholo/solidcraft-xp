@@ -287,9 +287,24 @@ def main():
             menu('File > New')
             menu('Sketch > Rectangle')
             click('OK')
-            say('rename Dear Calvin')
+            def wait_for_calvin():
+                # The spec permits one tip per minute, even when actions are
+                # driven rapidly. Observe the real limiter without resetting it.
+                deadline = time.monotonic() + 90
+                while time.monotonic() < deadline:
+                    remaining = float(action('calvincooldown'))
+                    if remaining <= 0:
+                        return
+                    time.sleep(min(.5, remaining))
+                raise AssertionError('Calvin cooldown did not expire: '+say('calvincooldown'))
+            wait_for_calvin()
+            click('Rectangle1')
+            menu('Edit > Rename')
+            click('FeatureName'); say('type Dear Calvin'); click('OK')
+            contains(say('features'),'1 Dear Calvin')
             contains(say('calvin'),'letter')
-            for _ in range(3): say('key ctrl+z')
+            wait_for_calvin()
+            for _ in range(3): menu('Edit > Undo')
             contains(say('calvin'),'Undo')
             gag('calvin'); contains(say('look'),'blocked')
             gag('updates'); contains(say('balloon'),'Updates')

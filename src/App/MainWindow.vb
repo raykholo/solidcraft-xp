@@ -544,7 +544,7 @@ Public Class MainWindow
         If Not GagHost.CanFire() Then Throw New InvalidOperationException("Gag refused while startup, a dialog or a rebuild is active.")
         Select Case name.ToLowerInvariant()
             Case "crash" : GagHost.ShowCrash(Nothing)
-            Case "calvin" : GagHost.Calvin.Balloon.Text = CalvinRules.Bracket : GagHost.Calvin.Present(Me)
+            Case "calvin" : GagHost.TriggerCalvin("rectangle", "", True)
             Case "balloon", "balloons" : GagHost.ForceBalloon("You have unused features on your toolbar. Click here to hide them.")
             Case "activation" : Execute("Activate")
             Case "sp2" : Execute("Install Service Pack 2")

@@ -179,6 +179,8 @@ Public Class RemoteControl
                 If answer = "" Then answer = "ready"
             ElseIf line = "balloon" Then
                 answer = host.GagHost.Balloons.CurrentText
+            ElseIf line = "calvincooldown" Then
+                answer = host.GagHost.CalvinCooldown().ToString("R", Globalization.CultureInfo.InvariantCulture)
             ElseIf line = "calvin" Then
                 answer = host.GagHost.Calvin.Animation & vbLf & host.GagHost.Calvin.Balloon.Text
             ElseIf line = "tray" Then
