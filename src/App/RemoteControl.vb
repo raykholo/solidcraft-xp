@@ -358,11 +358,28 @@ Public Class RemoteControl
         Return text
     End Function
     Private Function ClickNamed(ByVal c As Control, ByVal name As String) As Boolean
-        If c Is Nothing Then Return False
+        If c Is Nothing OrElse Not c.Visible OrElse Not c.Enabled Then Return False
+        If TypeOf c Is ComboBox Then
+            Dim choice As ComboBox = CType(c, ComboBox), i As Integer
+            For i = 0 To choice.Items.Count - 1
+                If String.Compare(choice.GetItemText(choice.Items(i)), name, True) = 0 Then
+                    choice.SelectedIndex = i : choice.Focus() : Return True
+                End If
+            Next
+        End If
         Dim caption As String = c.Text.Replace("&", "").Trim()
         If caption.StartsWith("• ") Then caption = caption.Substring(2)
         If String.Compare(caption, name, True) = 0 And TypeOf c Is Button Then
             CType(c, Button).PerformClick() : Return True
+        End If
+        If String.Compare(caption, name, True) = 0 Then
+            If TypeOf c Is CheckBox Then
+                Dim box As CheckBox = CType(c, CheckBox)
+                box.Checked = Not box.Checked : box.Focus() : Return True
+            End If
+            If TypeOf c Is RadioButton Then
+                CType(c, RadioButton).Checked = True : c.Focus() : Return True
+            End If
         End If
         If TypeOf c Is TreeView Then
             Dim node As TreeNode

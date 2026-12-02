@@ -208,11 +208,17 @@ def main():
             assert expected_features in recovered_features, (expected_features, recovered_features)
             menu('Help > Activate SolidCraft XP')
             click("Yes, let's activate SolidCraft over the Internet now")
-            click('Next'); time.sleep(3.5)
-            contains(say('look'),'successfully activated'); shot('activation')
+            click('Next >')
+            deadline = time.monotonic() + 15
+            while time.monotonic() < deadline:
+                activation_page = say('look')
+                if 'successfully activated' in activation_page.lower():
+                    break
+                time.sleep(.1)
+            contains(activation_page,'successfully activated'); shot('activation')
             click('Finish')
             menu('Help > Install Service Pack 2')
-            click('Next'); click('I Agree'); click('Next')
+            click('Next >'); click('I Agree'); click('Next >')
             time.sleep(1); click('Finish')
             contains(say('look'),'Service Pack 2')
             menu('Design > Security Center'); shot('security-center')
@@ -284,11 +290,15 @@ def main():
             say('key escape'); assert 'Pipes' not in say('look')
             menu('Help > Activate SolidCraft XP')
             click('Yes, I want to telephone a customer service representative')
-            click('Next')
+            click('Next >')
+            contains(say('look'), 'Choose your location')
+            click('Next >')
+            contains(say('look'), '1-800-SOLIDXP')
+            click('Next >')
             text = say('look')
             digits = re.findall(r'\b\d{6}\b',text)
             assert len(digits) == 8, 'Installation ID must have eight groups'
-            click('Next'); click('Next')
+            click('Next >'); click('Next >')
             contains(say('look'),'activated')
             click('Finish')
             # An actual exception must exit and leave loadable recovery data.
