@@ -1,0 +1,218 @@
+"""XP remote acceptance driver. Replies are Latin-1 lines terminated by a dot."""
+import argparse
+import colorsys
+import math
+import re
+import socket
+import subprocess
+import time
+from pathlib import Path
+
+class Remote:
+    def __init__(self, log):
+        self.log = log
+        self.sock = None
+        for _ in range(60):
+            try:
+                self.sock = socket.create_connection(('127.0.0.1',9898),timeout=30)
+                break
+            except OSError:
+                time.sleep(.5)
+        if self.sock is None:
+            raise RuntimeError('No remote listener')
+        self.reader = self.sock.makefile('rb')
+
+    def say(self, command):
+        self.sock.sendall(command.encode('latin-1')+b'\r\n')
+        lines = []
+        while True:
+            raw = self.reader.readline()
+            if not raw:
+                raise RuntimeError('Remote closed during '+command)
+            line = raw.decode('latin-1').rstrip('\r\n')
+            if line == '.': break
+            lines.append(line)
+        text = '\n'.join(lines)
+        self.log.write('> '+command+'\n'+text+'\n'); self.log.flush()
+        if text.lower().startswith('error'):
+            raise AssertionError(command+': '+text)
+        return text
+
+    def close(self):
+        self.reader.close()
+        self.sock.close()
+
+def contains(text, expected):
+    assert expected.lower() in text.lower(), (expected, text)
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('exe',type=Path)
+    parser.add_argument('out',type=Path,nargs='?',default=Path('shots'))
+    args = parser.parse_args()
+    from PIL import ImageGrab, Image
+    args.out.mkdir(parents=True,exist_ok=True)
+    root = Path(__file__).resolve().parents[2]
+    exe = args.exe.resolve()
+    with (args.out/'remote.log').open('w',encoding='utf-8') as log:
+        p = subprocess.Popen([str(exe),'/REMOTE','/FAST','/GAGS:ALL'])
+        r = None
+        try:
+            r = Remote(log)
+            say = r.say
+            def shot(name):
+                ImageGrab.grab().save(args.out/(name+'.png'))
+                say('shot '+str((args.out/(name+'-app.png')).resolve()))
+            def menu(path): say('menu '+path)
+            def click(label): say('click '+label)
+            def gag(name): say('gag '+name)
+            def openpart(path):
+                say('key ctrl+o'); say('type '+str(path)); say('key enter')
+                time.sleep(.5)
+            contains(say('look'), 'SolidCraft XP')
+            shot('splash')
+            # Expected fixture syntax: filename (spaces allowed), whitespace, volume.
+            entries = []
+            for line in (root/'tests/fixtures/volumes.txt').read_text().splitlines():
+                line = line.strip()
+                if not line or line.startswith('#'): continue
+                match = re.match(r'(.+?)\s*[|=\t ]\s*([-+0-9.eE]+)$',line)
+                if not match: raise AssertionError('Unknown volume fixture: '+line)
+                entries.append((match[1].strip(),float(match[2])))
+            assert entries, 'No volume fixtures'
+            for name, expected in entries:
+                openpart(root/'samples'/name)
+                answer = say('volume')
+                actual = float(re.findall(r'[-+]?\d+(?:\.\d*)?(?:[eE][-+]?\d+)?',answer)[-1])
+                assert math.isclose(actual,expected,rel_tol=1e-6,abs_tol=1e-9), (name,actual,expected)
+                assert 'error' not in say('features').lower()
+                shot(Path(name).stem)
+            for mode in ('Wireframe','Flat','Smooth','Shaded with Edges'):
+                menu('View > '+mode); shot('mode-'+mode.replace(' ','-'))
+            # glcheck is the lane-B rendering contract; it must report measured results.
+            check = say('glcheck')
+            contains(check,'pixel=pass'); contains(check,'pick=pass')
+            menu('View > Background > Meadow')
+            say('resize 800 600'); say('key f')
+            say('shot '+str((args.out/'meadow.png').resolve()))
+            image = Image.open(args.out/'meadow.png').convert('RGB')
+            w,h=image.size
+            for y0,y1,lo,hi in ((0,h//3,.52,.68),(2*h//3,h,.20,.46)):
+                pixels=list(image.crop((0,y0,w,y1)).getdata())
+                count=sum(lo <= colorsys.rgb_to_hsv(*(v/255 for v in pixel))[0] <= hi
+                          and colorsys.rgb_to_hsv(*(v/255 for v in pixel))[1] > .25 for pixel in pixels)
+                assert count/len(pixels) > .30, 'Meadow hue coverage'
+            say('key ctrl+n'); say('key r'); say('key enter')
+            contains(say('calvin'),'bracket'); shot('calvin-bracket')
+            click('Get help with designing the bracket')
+            for value in ('40','30','3','5'):
+                say('type '+value); say('key enter')
+            contains(say('features'),'Hole')
+            gag('balloons'); contains(say('balloon'),'unused')
+            before=say('look'); click('balloon'); hidden=say('look')
+            assert before != hidden, 'Toolbar did not hide buttons'
+            menu('View > Toolbars > Show all buttons')
+            assert say('look') != hidden
+            gag('autorecover')
+            contains(say('look'),'saved')
+            menu('Help > Activate SolidCraft XP')
+            click("Yes, let's activate SolidCraft over the Internet now")
+            click('Next'); time.sleep(3.5)
+            contains(say('look'),'successfully activated'); shot('activation')
+            click('Finish')
+            menu('Help > Install Service Pack 2')
+            click('Next'); click('I Agree'); click('Next')
+            time.sleep(1); click('Finish')
+            contains(say('look'),'Service Pack 2')
+            menu('Design > Security Center'); shot('security-center')
+            contains(say('tray'),'red')
+            gag('firewall')
+            before=say('features'); click('Keep Blocking')
+            assert say('features') == before
+            gag('firewall'); click('Unblock')
+            assert say('features') != before
+            gag('scan'); contains(say('look'),'0 open edges')
+            gag('messenger'); contains(say('balloon'),'signed in')
+            rect=say('rect'); gag('nudge'); time.sleep(1.5)
+            assert say('rect') == rect, 'Nudge displaced window'
+            menu('Design > SolidCraft Messenger'); click('Calvin the Caliper')
+            say('type Hello'); say('key enter'); contains(say('look'),'Calvin')
+            menu('File > Send To > CD Drive')
+            contains(say('balloon'),'waiting'); shot('burn-to-cd')
+            for button in ('Send Error Report',"Don't Send"):
+                before=say('features'); gag('crash'); shot('crash')
+                click(button); time.sleep(1.5)
+                assert say('features') == before, 'Crash gag changed part'
+            # Broken mesh and letter/undo/refusal paths must be observable.
+            openpart(root/'tests/fixtures/broken.scxp')
+            gag('scan')
+            report = say('look')
+            match = re.search(r'(\d+) open edges', report)
+            assert match and int(match[1]) > 0, report
+            say('key ctrl+n'); say('key r'); say('key enter')
+            say('rename Dear Calvin')
+            contains(say('calvin'),'letter')
+            for _ in range(3): say('key ctrl+z')
+            contains(say('calvin'),'Undo')
+            gag('calvin'); contains(say('look'),'blocked')
+            gag('updates'); contains(say('balloon'),'Updates')
+            click('balloon'); click('Install')
+            time.sleep(2.5)
+            menu('Help > About'); contains(say('look'),'KB300017'); say('key escape')
+            menu('Help > Help and Support Center')
+            say('type shell'); say('key enter'); contains(say('look'),'Shell')
+            menu('Design > Display Properties'); shot('display-properties')
+            for theme in ('Olive','Silver','SolidCraft Classic','Meadow Blue'):
+                click(theme); click('Apply'); contains(say('look'),theme)
+            click('OK')
+            connections = subprocess.check_output(['netstat','-ano','-n'],text=True)
+            for line in connections.splitlines():
+                fields = line.split()
+                if fields and fields[-1] == str(p.pid):
+                    assert fields[0] == 'TCP' and fields[1] == '127.0.0.1:9898', line
+            # Verify persistent state in a real second process.
+            r.close(); r = None
+            p.terminate(); p.wait(timeout=15)
+            # Corrupt the checksum intentionally: the contract resets it to expired.
+            settings = Path(__import__('os').environ['APPDATA'])/'SolidCraft XP/settings.xml'
+            import xml.etree.ElementTree as ET
+            tree = ET.parse(settings)
+            for node in tree.iter():
+                if node.tag.lower() == 'activated': node.text = 'False'
+                if node.tag.lower() == 'checksum': node.text = 'smoke-invalid'
+            tree.write(settings,encoding='utf-8',xml_declaration=True)
+            p = subprocess.Popen([str(exe),'/REMOTE','/FAST','/GAGS:SP2','/DATE:2099-12-31','/IDLE:5'])
+            r = Remote(log); say = r.say
+            contains(say('look'),'activated before you can continue')
+            click('No')
+            contains(say('look'),'Not activated')
+            contains(say('look'),'Service Pack 2')
+            time.sleep(5.5); contains(say('look'),'Pipes')
+            say('key escape'); assert 'Pipes' not in say('look')
+            menu('Help > Activate SolidCraft XP')
+            click('Yes, I want to telephone a customer service representative')
+            click('Next')
+            text = say('look')
+            digits = re.findall(r'\b\d{6}\b',text)
+            assert len(digits) == 8, 'Installation ID must have eight groups'
+            click('Next'); click('Next')
+            contains(say('look'),'activated')
+            click('Finish')
+            # An actual exception must exit and leave loadable recovery data.
+            recover = Path(__import__('os').environ['APPDATA'])/'SolidCraft XP/AutoRecover'
+            old = {f: f.stat().st_mtime_ns for f in recover.glob('*')}
+            try: say('crash real')
+            except (OSError, RuntimeError): pass
+            p.wait(timeout=30)
+            saved = [f for f in recover.glob('*') if old.get(f) != f.stat().st_mtime_ns]
+            assert saved, 'Real crash wrote no AutoRecover part'
+            r.close(); r = None
+            p = subprocess.Popen([str(exe),'/REMOTE','/FAST','/GAGS:NONE'])
+            r = Remote(log); say = r.say
+            openpart(saved[-1]); assert 'error' not in say('features').lower()
+        finally:
+            if r: r.close()
+            if p.poll() is None: p.terminate()
+            p.wait(timeout=15)
+
+if __name__ == '__main__': main()
