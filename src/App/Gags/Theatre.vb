@@ -172,7 +172,7 @@ Public Class CalvinWindow
  End Sub
 End Class
 Public Class BalloonHost
- Inherits ComponentModel.Component
+ Inherits System.ComponentModel.Component
  Private icon As New NotifyIcon()
  Private keyIcon As New NotifyIcon()
  Private shieldIcon As New NotifyIcon()
