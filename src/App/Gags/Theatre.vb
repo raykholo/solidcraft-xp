@@ -95,10 +95,8 @@ Public Class CalvinWindow
   ContextMenu = menu
   clock.Interval = 120 : AddHandler clock.Tick, AddressOf Tick : clock.Start()
  End Sub
- Protected Overrides Sub OnShown(ByVal e As EventArgs)
-  MyBase.OnShown(e)
-  surface.Location = Location : surface.Show(Me)
- End Sub
+ ' Show the layered surface only here. WinForms can defer OnShown until
+ ' after Show returns, so showing it there too races this guarded call.
  Public Sub Present(ByVal main As Form)
   StartPosition = FormStartPosition.Manual
   Location = New Point(main.Right - Width - 16, main.Bottom - Height - 40)
