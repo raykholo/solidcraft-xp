@@ -271,16 +271,15 @@ Public Class RemoteControl
                     SetCursorPos(x, y)
                     MouseClick(verb)
                 Else
-                    Dim found As Boolean = ClickNamed(Form.ActiveForm, target)
+                    Dim found As Boolean = ClickNamed(Form.ActiveForm, target, verb = "doubleclick")
                     If Not found Then
                         Dim window As Form
                         For Each window In Application.OpenForms
-                            If window.Visible AndAlso ClickNamed(window, target) Then
+                            If window.Visible AndAlso ClickNamed(window, target, verb = "doubleclick") Then
                                 found = True : Exit For
                             End If
                         Next
                     End If
-                    If found And verb = "doubleclick" And Not host.TryPart() Is Nothing Then host.TryPart().EditFeature(Me, EventArgs.Empty)
                     If Not found Then
                         NativeWindows(target)
                         host.Execute(target)
@@ -357,8 +356,20 @@ Public Class RemoteControl
         Next
         Return text
     End Function
-    Private Function ClickNamed(ByVal c As Control, ByVal name As String) As Boolean
+    Private Function ClickNamed(ByVal c As Control, ByVal name As String, ByVal doubleClick As Boolean) As Boolean
         If c Is Nothing OrElse Not c.Visible OrElse Not c.Enabled Then Return False
+        If TypeOf c Is SolidCraft.AppGags.ContactList Then
+            Dim contacts As SolidCraft.AppGags.ContactList = CType(c, SolidCraft.AppGags.ContactList)
+            Dim index As Integer
+            For index = 0 To contacts.Items.Count - 1
+                Dim label As String = contacts.GetItemText(contacts.Items(index))
+                If String.Compare(label, name, True) = 0 OrElse label.StartsWith(name & " - ") Then
+                    contacts.SelectedIndex = index : contacts.Focus()
+                    If doubleClick Then contacts.OpenSelection()
+                    Return True
+                End If
+            Next
+        End If
         If TypeOf c Is ComboBox Then
             Dim choice As ComboBox = CType(c, ComboBox), i As Integer
             For i = 0 To choice.Items.Count - 1
@@ -385,14 +396,16 @@ Public Class RemoteControl
             Dim node As TreeNode
             For Each node In CType(c, TreeView).Nodes
                 If String.Compare(node.Text, name, True) = 0 Then
-                    CType(c, TreeView).SelectedNode = node : c.Focus() : Return True
+                    CType(c, TreeView).SelectedNode = node : c.Focus()
+                    If doubleClick And Not host.TryPart() Is Nothing Then host.TryPart().EditFeature(Me, EventArgs.Empty)
+                    Return True
                 End If
             Next
         End If
         If TypeOf c Is TextBox And c.Name = name Then c.Focus() : CType(c, TextBox).SelectAll() : Return True
         Dim child As Control
         For Each child In c.Controls
-            If ClickNamed(child, name) Then Return True
+            If ClickNamed(child, name, doubleClick) Then Return True
         Next
         Return False
     End Function

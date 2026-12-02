@@ -284,18 +284,29 @@ Public Class InformationBar
   Dock = DockStyle.Top : BackColor = Color.LightYellow : Text = CalvinRules.Blocked : Height = 28
  End Sub
 End Class
+Public Class ContactList
+ Inherits ListBox
+ Public Sub OpenSelection()
+  If SelectedIndex >= 0 Then MyBase.OnDoubleClick(EventArgs.Empty)
+ End Sub
+End Class
 Public Class MessengerWindow
  Inherits Form
- Private contacts As New ListBox()
+ Private contacts As New ContactList()
  Private state As New MessengerState(2002)
  Public Sub New()
   Text = "SolidCraft Messenger" : Size = New Size(300, 340)
   contacts.Dock = DockStyle.Fill : Controls.Add(contacts)
+  Dim closeButton As New Button() : closeButton.Text = "Close" : closeButton.Dock = DockStyle.Bottom
+  Controls.Add(closeButton) : AddHandler closeButton.Click, AddressOf CloseContacts
   Dim i As Integer
   For i = 0 To state.Contacts.Length - 1
    contacts.Items.Add(state.Contacts(i) & " - " & state.Statuses(i))
   Next
   AddHandler contacts.DoubleClick, AddressOf Chat
+ End Sub
+ Private Sub CloseContacts(ByVal sender As Object, ByVal e As EventArgs)
+  Close()
  End Sub
  Private Sub Chat(ByVal sender As Object, ByVal e As EventArgs)
   If contacts.SelectedIndex < 0 Then Return

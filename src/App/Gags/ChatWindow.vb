@@ -14,11 +14,14 @@ Public Class ChatWindow
  Public Sub New(ByVal messenger As MessengerState, ByVal index As Integer, ByVal mainWindow As Form)
   MyBase.New(messenger.Contacts(index), "")
   state = messenger : contact = index : main = mainWindow
-  input.SetBounds(20, 240, 460, 24) : Controls.Add(input)
+  input.SetBounds(20, 240, 460, 24) : Controls.Add(input) : ActiveControl = input
   nudge.Text = "Nudge" : nudge.SetBounds(20, 290, 80, 28) : Controls.Add(nudge)
   NextButton.Text = "Send"
   AddHandler NextButton.Click, AddressOf Send
   AddHandler nudge.Click, AddressOf Shake
+ End Sub
+ Protected Overrides Sub OnShown(ByVal e As EventArgs)
+  MyBase.OnShown(e) : ActiveControl = input : input.Focus()
  End Sub
  Private Sub Send(ByVal sender As Object, ByVal e As EventArgs)
   Body.Text &= Environment.NewLine & "You: " & input.Text & Environment.NewLine & state.Reply(contact)

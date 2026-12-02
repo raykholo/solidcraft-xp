@@ -245,8 +245,15 @@ def main():
             gag('messenger'); contains(say('balloon'),'signed in')
             rect=say('rect'); gag('nudge'); time.sleep(1.5)
             assert say('rect') == rect, 'Nudge displaced window'
-            menu('Design > SolidCraft Messenger'); click('Calvin the Caliper')
-            say('type Hello'); say('key enter'); contains(say('look'),'Calvin')
+            menu('Design > SolidCraft Messenger')
+            say('doubleclick Calvin the Caliper')
+            say('type Hello'); click('Send')
+            chat = say('look')
+            contains(chat,'Calvin')
+            contains(chat,'You: Hello')
+            contains(chat,"It looks like you're designing a bracket")
+            click('Cancel')  # Close chat before continuing with document commands.
+            click('Close')   # Close the contacts window too.
             menu('File > Send To > CD Drive')
             contains(say('balloon'),'waiting'); shot('burn-to-cd')
             for button in ('Send Error Report',"Don't Send"):
