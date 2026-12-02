@@ -1,0 +1,12 @@
+# millimetres cubed, relative tolerance 1e-6; 64 mesh segments.
+# Legacy values: polygonal SP1 geometry, translated directly from modMesh.
+Filleted Plate.sc2 = 25810.679286941446
+Sheet Metal Tray.sc2 = 17460.78985845934
+Mounting Plate.sc98 = 41649.500263187525
+# XP: independently integrated 16 quarter-circle bands; Pappus polygonal
+# annulus; polygonal through holes; chosen-front chamfer; 8-step bends.
+XP filleted box = 23882.21398324553
+XP revolve = 188192.90943275637
+XP hole pattern = 23247.228362268976
+XP chosen chamfer = 23920
+XP tray = 9790.076900245165
