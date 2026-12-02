@@ -3,7 +3,7 @@ Option Strict On
 Imports System
 Imports System.Runtime.InteropServices
 Public Class Gl
-    <StructLayout(LayoutKind.Sequential)> Public Structure PixelFormat
+    <StructLayout(LayoutKind.Sequential, Pack:=4, Size:=40)> Public Structure PixelFormat
         Public Size As Short
         Public Version As Short
         Public Flags As Integer
@@ -31,11 +31,42 @@ Public Class Gl
         Public VisibleMask As Integer
         Public DamageMask As Integer
     End Structure
-    <DllImport("opengl32.dll", ExactSpelling:=True)> Public Shared Function wglCreateContext(ByVal dc As IntPtr) As IntPtr
+    <DllImport("opengl32.dll", ExactSpelling:=True, SetLastError:=True)> Public Shared Function wglCreateContext(ByVal dc As IntPtr) As IntPtr
     End Function
-    <DllImport("opengl32.dll", ExactSpelling:=True)> Public Shared Function wglMakeCurrent(ByVal dc As IntPtr, ByVal rc As IntPtr) As Boolean
+    <DllImport("opengl32.dll", ExactSpelling:=True, SetLastError:=True)> Public Shared Function wglMakeCurrent(ByVal dc As IntPtr, ByVal rc As IntPtr) As Boolean
     End Function
-    <DllImport("opengl32.dll", ExactSpelling:=True)> Public Shared Function wglDeleteContext(ByVal rc As IntPtr) As Boolean
+    <DllImport("opengl32.dll", ExactSpelling:=True, SetLastError:=True)> Public Shared Function wglDeleteContext(ByVal rc As IntPtr) As Boolean
+    End Function
+    Public Shared ReadOnly Property LogPath() As String
+        Get
+            Return System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SolidCraft XP\gl.log")
+        End Get
+    End Property
+    Public Shared Sub Log(ByVal callName As String, ByVal result As Object)
+        Dim errorCode As Integer = Marshal.GetLastWin32Error()
+        If result Is Nothing Then result = "(null)"
+        Try
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(LogPath))
+            Dim writer As New System.IO.StreamWriter(LogPath, True)
+            Try
+                writer.WriteLine(DateTime.Now.ToString("s") & " " & callName & " = " & result.ToString() & " LastError=" & errorCode.ToString())
+            Finally
+                writer.Close()
+            End Try
+        Catch ex As System.IO.IOException
+        Catch ex As UnauthorizedAccessException
+        End Try
+    End Sub
+    Public Shared Function ReadLog() As String
+        If Not System.IO.File.Exists(LogPath) Then Return "No OpenGL diagnostic log yet."
+        Dim reader As New System.IO.StreamReader(LogPath)
+        Try
+            Return reader.ReadToEnd()
+        Finally
+            reader.Close()
+        End Try
+    End Function
+    <DllImport("opengl32.dll", ExactSpelling:=True)> Public Shared Function glGetString(ByVal name As Integer) As IntPtr
     End Function
     <DllImport("opengl32.dll", ExactSpelling:=True)> Public Shared Sub glBegin(ByVal mode As Integer)
     End Sub
@@ -87,14 +118,14 @@ Public Class Gl
     End Sub
     <DllImport("opengl32.dll", ExactSpelling:=True)> Public Shared Sub glBlendFunc(ByVal source As Integer, ByVal destination As Integer)
     End Sub
-    <DllImport("gdi32.dll", ExactSpelling:=True)> Public Shared Function ChoosePixelFormat(ByVal dc As IntPtr, ByRef p As PixelFormat) As Integer
+    <DllImport("gdi32.dll", ExactSpelling:=True, SetLastError:=True)> Public Shared Function ChoosePixelFormat(ByVal dc As IntPtr, ByRef p As PixelFormat) As Integer
     End Function
-    <DllImport("gdi32.dll", ExactSpelling:=True)> Public Shared Function SetPixelFormat(ByVal dc As IntPtr, ByVal index As Integer, ByRef p As PixelFormat) As Boolean
+    <DllImport("gdi32.dll", ExactSpelling:=True, SetLastError:=True)> Public Shared Function SetPixelFormat(ByVal dc As IntPtr, ByVal index As Integer, ByRef p As PixelFormat) As Boolean
     End Function
-    <DllImport("gdi32.dll", ExactSpelling:=True)> Public Shared Function SwapBuffers(ByVal dc As IntPtr) As Boolean
+    <DllImport("gdi32.dll", ExactSpelling:=True, SetLastError:=True)> Public Shared Function SwapBuffers(ByVal dc As IntPtr) As Boolean
     End Function
-    <DllImport("user32.dll", ExactSpelling:=True)> Public Shared Function GetDC(ByVal window As IntPtr) As IntPtr
+    <DllImport("user32.dll", ExactSpelling:=True, SetLastError:=True)> Public Shared Function GetDC(ByVal window As IntPtr) As IntPtr
     End Function
-    <DllImport("user32.dll", ExactSpelling:=True)> Public Shared Function ReleaseDC(ByVal window As IntPtr, ByVal dc As IntPtr) As Integer
+    <DllImport("user32.dll", ExactSpelling:=True, SetLastError:=True)> Public Shared Function ReleaseDC(ByVal window As IntPtr, ByVal dc As IntPtr) As Integer
     End Function
 End Class

@@ -178,3 +178,48 @@ Public Class TaskHeader
         pen.Dispose()
     End Sub
 End Class
+
+Public Class CommandMenuButton
+    Inherits Button
+    Public MenuOpen As Boolean
+    Private hovering As Boolean
+    Protected Overrides Sub OnMouseEnter(ByVal e As EventArgs)
+        hovering = True : Invalidate() : MyBase.OnMouseEnter(e)
+    End Sub
+    Protected Overrides Sub OnMouseLeave(ByVal e As EventArgs)
+        hovering = False : Invalidate() : MyBase.OnMouseLeave(e)
+    End Sub
+    Protected Overrides Sub OnPaint(ByVal e As PaintEventArgs)
+        Dim selected As Boolean = hovering Or MenuOpen Or Focused
+        Dim fill As Color = Parent.BackColor
+        If selected Then fill = SkinForm.Accent()
+        e.Graphics.Clear(fill)
+        Dim ink As Brush = Brushes.Black
+        If selected Then ink = Brushes.White
+        Dim format As New StringFormat()
+        format.Alignment = StringAlignment.Center : format.LineAlignment = StringAlignment.Center
+        format.HotkeyPrefix = System.Drawing.Text.HotkeyPrefix.Show
+        e.Graphics.DrawString(Text, Font, ink, New RectangleF(0, 0, Width, Height), format)
+        format.Dispose()
+    End Sub
+End Class
+
+Public Class PartTaskButton
+    Inherits Button
+    Protected Overrides Sub OnPaint(ByVal e As PaintEventArgs)
+        Dim state As ButtonState = ButtonState.Normal
+        If Capture And MouseButtons = MouseButtons.Left Then state = ButtonState.Pushed
+        ControlPaint.DrawButton(e.Graphics, ClientRectangle, state)
+        Dim child As Form = CType(Tag, Form)
+        e.Graphics.FillRectangle(Brushes.SteelBlue, 6, 8, 13, 12)
+        e.Graphics.FillPolygon(Brushes.LightSteelBlue, New Point() {New Point(6, 8), New Point(11, 4), New Point(23, 4), New Point(19, 8)})
+        e.Graphics.FillPolygon(Brushes.MidnightBlue, New Point() {New Point(19, 8), New Point(23, 4), New Point(23, 16), New Point(19, 20)})
+        Dim format As New StringFormat()
+        format.FormatFlags = StringFormatFlags.NoWrap
+        format.Trimming = StringTrimming.EllipsisCharacter
+        format.LineAlignment = StringAlignment.Center
+        Dim ink As New SolidBrush(ForeColor)
+        e.Graphics.DrawString(child.Text, Font, ink, New RectangleF(26, 3, Math.Max(1, Width - 32), Height - 6), format)
+        ink.Dispose() : format.Dispose()
+    End Sub
+End Class

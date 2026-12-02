@@ -6,6 +6,16 @@ Public Class ViewTests
         count += 1
         If Not ok Then Throw New Exception("Check " & count & " failed")
     End Sub
+    <Test()> Public Sub FeatureEdges()
+        Dim v() As Double = New Double() {0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1, 0}
+        Dim t() As Integer = New Integer() {0, 1, 2, 1, 0, 3}
+        Check(ViewMath.Edges(v, t).Length = 8)
+        v(11) = 0.2
+        Check(ViewMath.Edges(v, t).Length = 8)
+        v(11) = 1
+        Check(ViewMath.Edges(v, t).Length = 10)
+        Check(ViewMath.Edges(v, New Integer() {0, 1, 2}).Length = 6)
+    End Sub
     <Test()> Public Sub ViewMathChecks()
         Dim q() As Double = ViewMath.Trackball(0, 0, 0.5, 0)
         Check(Math.Abs(q(3) * q(3) + ViewMath.Dot(q, q) - 1) < 0.00000001)

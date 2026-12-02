@@ -59,7 +59,7 @@ Public Class MainWindow
         childMin.Visible = False : childRestore.Visible = False : childClose.Visible = False
         Dim top As MenuItem
         For Each top In menus.MenuItems
-            Dim b As New Button() : b.Text = "&" & top.Text : b.Tag = top
+            Dim b As New CommandMenuButton() : b.Text = "&" & top.Text : b.Tag = top
             b.FlatStyle = FlatStyle.Flat : b.SetBounds(menuX, 0, 80, 26)
             b.Visible = top.Visible : menuX += 80
             AddHandler b.Click, AddressOf OpenCommandMenu : commandBar.Controls.Add(b)
@@ -121,6 +121,7 @@ Public Class MainWindow
         While parent.MenuItems.Count > 0
             popup.MenuItems.Add(parent.MenuItems(0))
         End While
+        CType(b, CommandMenuButton).MenuOpen = True : b.Invalidate()
         Try
             popup.Show(b, New Point(0, b.Height))
         Finally
@@ -128,6 +129,7 @@ Public Class MainWindow
                 parent.MenuItems.Add(popup.MenuItems(0))
             End While
             popup.Dispose()
+            CType(b, CommandMenuButton).MenuOpen = False : b.Invalidate()
         End Try
     End Sub
     Protected Overrides Function ProcessCmdKey(ByRef msg As Message, ByVal keyData As Keys) As Boolean
@@ -336,7 +338,7 @@ Public Class MainWindow
         Next
         Dim child As Form, x As Integer = 104
         For Each child In MdiChildren
-            Dim b As New Button() : b.Text = child.Text : b.Tag = child : b.SetBounds(x, 2, 130, 26)
+            Dim b As New PartTaskButton() : b.Text = child.Text : b.Tag = child : b.SetBounds(x, 2, 130, 26)
             x += 132 : AddHandler b.Click, AddressOf TaskClick : bar.Controls.Add(b)
         Next
     End Sub

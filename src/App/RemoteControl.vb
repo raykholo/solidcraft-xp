@@ -155,6 +155,8 @@ Public Class RemoteControl
             If line = "look" Then
                 answer = NativeWindows("") & Describe(host)
                 If Not Form.ActiveForm Is Nothing AndAlso Not Form.ActiveForm Is host Then answer = Describe(Form.ActiveForm) & vbLf & answer
+            ElseIf line = "gl" Then
+                answer = Gl.ReadLog()
             ElseIf line = "rect" Then
                 answer = host.Bounds.ToString()
             ElseIf line.StartsWith("view ") Then

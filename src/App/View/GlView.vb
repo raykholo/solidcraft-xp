@@ -28,7 +28,8 @@ Public Class GlView
     Public Pipes As Boolean
 
     Public Sub New()
-        Me.SetStyle(ControlStyles.Opaque, True)
+        Me.SetStyle(ControlStyles.Opaque Or ControlStyles.UserPaint Or ControlStyles.AllPaintingInWmPaint, True)
+        Me.SetStyle(ControlStyles.DoubleBuffer, False)
         Me.TabStop = True
     End Sub
     Protected Overrides ReadOnly Property CreateParams() As CreateParams
@@ -42,16 +43,33 @@ Public Class GlView
         MyBase.OnHandleCreated(e)
         If Not ForceFallback Then
             dc = Gl.GetDC(Handle)
+            Gl.Log("GetDC", dc)
             Dim p As New Gl.PixelFormat()
             p.Size = CShort(System.Runtime.InteropServices.Marshal.SizeOf(p))
-            p.Version = 1 : p.Flags = &H25 : p.ColorBits = 24 : p.DepthBits = 16
+            p.Version = 1
+            ' DRAW_TO_WINDOW | SUPPORT_OPENGL | DOUBLEBUFFER; RGBA, main plane.
+            p.Flags = &H25 : p.PixelType = 0 : p.LayerType = 0
+            p.ColorBits = 24 : p.DepthBits = 16
+            Gl.Log("PIXELFORMATDESCRIPTOR size", p.Size)
             Dim index As Integer = Gl.ChoosePixelFormat(dc, p)
+            Gl.Log("ChoosePixelFormat", index)
             If index > 0 Then
-                If Gl.SetPixelFormat(dc, index, p) Then rc = Gl.wglCreateContext(dc)
+                Dim setOK As Boolean = Gl.SetPixelFormat(dc, index, p)
+                Gl.Log("SetPixelFormat", setOK)
+                If setOK Then
+                    rc = Gl.wglCreateContext(dc)
+                    Gl.Log("wglCreateContext", rc)
+                End If
             End If
             If rc <> IntPtr.Zero Then
-                If Not Gl.wglMakeCurrent(dc, rc) Then
-                    Gl.wglDeleteContext(rc) : rc = IntPtr.Zero
+                Dim currentOK As Boolean = Gl.wglMakeCurrent(dc, rc)
+                Gl.Log("wglMakeCurrent", currentOK)
+                If Not currentOK Then
+                    Gl.Log("wglDeleteContext", Gl.wglDeleteContext(rc)) : rc = IntPtr.Zero
+                Else
+                    Gl.Log("GL_VENDOR", System.Runtime.InteropServices.Marshal.PtrToStringAnsi(Gl.glGetString(&H1F00)))
+                    Gl.Log("GL_RENDERER", System.Runtime.InteropServices.Marshal.PtrToStringAnsi(Gl.glGetString(&H1F01)))
+                    Gl.Log("GL_VERSION", System.Runtime.InteropServices.Marshal.PtrToStringAnsi(Gl.glGetString(&H1F02)))
                 End If
             End If
         End If
@@ -59,10 +77,10 @@ Public Class GlView
     End Sub
     Protected Overrides Sub OnHandleDestroyed(ByVal e As EventArgs)
         If rc <> IntPtr.Zero Then
-            Gl.wglMakeCurrent(IntPtr.Zero, IntPtr.Zero) : Gl.wglDeleteContext(rc) : rc = IntPtr.Zero
+            Gl.Log("wglMakeCurrent release", Gl.wglMakeCurrent(IntPtr.Zero, IntPtr.Zero)) : Gl.Log("wglDeleteContext", Gl.wglDeleteContext(rc)) : rc = IntPtr.Zero
         End If
         If dc <> IntPtr.Zero Then
-            Gl.ReleaseDC(Handle, dc) : dc = IntPtr.Zero
+            Gl.Log("ReleaseDC", Gl.ReleaseDC(Handle, dc)) : dc = IntPtr.Zero
         End If
         MyBase.OnHandleDestroyed(e)
     End Sub
@@ -179,7 +197,7 @@ Public Class GlView
         Next
     End Sub
     Private Sub Render(ByVal picking As Boolean)
-        Gl.wglMakeCurrent(dc, rc)
+        Gl.Log("wglMakeCurrent render", Gl.wglMakeCurrent(dc, rc))
         Gl.glDisable(&HBD0) : Gl.glDisable(&HBE2) : Gl.glDisable(&HB50)
         Gl.glClearColor(1, 1, 1, 1)
         If picking Then Gl.glClearColor(0, 0, 0, 1)
@@ -209,7 +227,11 @@ Public Class GlView
         If Pipes And Not picking Then
             DrawPipes()
         Else
-            DrawMesh(picking, mode = ShadingMode.Wireframe And Not picking)
+            If mode = ShadingMode.Wireframe And Not picking Then
+                DrawEdges()
+            Else
+                DrawMesh(picking, False)
+            End If
         End If
         Gl.glDisable(&H8037)
         If mode = ShadingMode.ShadedWithEdges And Not picking Then
@@ -250,17 +272,17 @@ Public Class GlView
         If rc = IntPtr.Zero Then
             e.Graphics.Clear(Color.White)
             Dim m() As Double = ViewMath.Matrix(rotation), i As Integer, k As Integer
-            For i = 0 To mesh.Triangles.Length - 1 Step 3
-                Dim points(2) As PointF
-                For k = 0 To 2
-                    Dim p As Integer = mesh.Triangles(i + k) * 3
+            For i = 0 To edges.Length - 1 Step 2
+                Dim points(1) As PointF
+                For k = 0 To 1
+                    Dim p As Integer = edges(i + k) * 3
                     Dim v() As Double = ViewMath.Transform(m, mesh.Vertices(p) - fitBox(0), mesh.Vertices(p + 1) - fitBox(1), mesh.Vertices(p + 2) - fitBox(2))
                     points(k) = New PointF(CSng(Width / 2 + panX + v(0) * fitBox(3)), CSng(Height / 2 - panY - v(1) * fitBox(3)))
                 Next
-                e.Graphics.DrawPolygon(Pens.Black, points)
+                e.Graphics.DrawLine(Pens.Black, points(0), points(1))
             Next
         Else
-            Render(False) : Gl.SwapBuffers(dc)
+            Render(False) : Gl.Log("SwapBuffers", Gl.SwapBuffers(dc))
         End If
     End Sub
     Public Function Pick(ByVal x As Integer, ByVal y As Integer) As Integer Implements IPartView.Pick

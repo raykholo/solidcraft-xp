@@ -10,6 +10,7 @@ Public Class PartWindow
     Private props As New ListView()
     Private fallbackTip As ToolTip
     Private fallbackMessage As String = ""
+    Private Shared fallbackShown As Boolean
     Public ViewControl As New PipesControl()
     Public Result As New BuildResult()
     Public View As IPartView = viewControl
@@ -41,11 +42,16 @@ Public Class PartWindow
     End Sub
     Private Sub Fallback(ByVal message As String)
         fallbackMessage = message
-        If Not Visible Then Return
+        If Not Visible Or fallbackShown Then Return
+        fallbackShown = True
         fallbackTip = New ToolTip()
         fallbackTip.IsBalloon = True
         fallbackTip.Show(message, ViewControl, 20, 20, 10000)
-        Text = Model.Title & " - " & message
+
+    End Sub
+    Protected Overrides Sub Dispose(ByVal disposing As Boolean)
+        If disposing AndAlso Not fallbackTip Is Nothing Then fallbackTip.Dispose()
+        MyBase.Dispose(disposing)
     End Sub
     Public Sub RefreshPart()
         Text = Model.Title : Tree.Nodes.Clear()
