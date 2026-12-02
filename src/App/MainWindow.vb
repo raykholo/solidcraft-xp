@@ -127,7 +127,7 @@ Public Class MainWindow
     Private Sub WindowShown(ByVal sender As Object, ByVal e As EventArgs)
         RefreshTitle()
         Dim splash As New SplashWindow(ProductKeys.Edition(ProductKey))
-        If GagHost.Scheduler.Allows("SPLASH") Then splash.Show(Me)
+        If GagHost.Scheduler.Allows("SPLASH") Then splash.ShowDialog(Me)
         Directory.CreateDirectory(settingsPath)
         If Not System.IO.File.Exists(Path.Combine(settingsPath, "disk-checked")) And GagHost.Scheduler.Allows("SPLASH") Then
             MessageBox.Show(Me, StartupCheck.DiskMessage(Application.StartupPath))
@@ -308,7 +308,7 @@ Public Class MainWindow
         End Select
         Select Case command
             Case "New"
-                p = New PartWindow() : p.MdiParent = Me : p.Show()
+                p = New PartWindow() : ShowPart(p)
             Case "Open"
                 Dim d As New OpenFileDialog() : d.Filter = "SolidCraft parts|*.scxp;*.sc2;*.sc98"
                 If d.ShowDialog(Me) = DialogResult.OK Then OpenPart(d.FileName)
@@ -408,6 +408,20 @@ Public Class MainWindow
         If TypeOf ActiveMdiChild Is PartWindow Then Return CType(ActiveMdiChild, PartWindow)
         Return Nothing
     End Function
+    Private cascadeIndex As Integer
+    Private Sub ShowPart(ByVal part As PartWindow)
+        part.MdiParent = Me : part.StartPosition = FormStartPosition.Manual
+        Dim control As Control
+        For Each control In Controls
+            If TypeOf control Is MdiClient Then
+                part.Size = New Size(CInt(control.Width * 0.7), CInt(control.Height * 0.7))
+            End If
+        Next
+        part.Location = New Point(cascadeIndex * 24, cascadeIndex * 24)
+        cascadeIndex = (cascadeIndex + 1) Mod 3
+        If Not GagHost.StartupComplete Then part.WindowState = FormWindowState.Maximized
+        part.Show()
+    End Sub
     Public Sub OpenPart(ByVal file As String)
         Try
             Dim p As New PartWindow() : p.Model = PartFile.Load(file) : p.FileName = file
@@ -417,7 +431,7 @@ Public Class MainWindow
                 MessageBox.Show(Me, "This part was made in SolidCraft " & version & ", and has been upgraded to SolidCraft XP. Save it to keep the new format. SolidCraft 2000 won't be able to open it again. (That's progress, again.)")
                 p.FileName = "" : p.Dirty = True
             End If
-            p.MdiParent = Me : p.RefreshPart() : p.Show()
+            p.RefreshPart() : ShowPart(p)
             Recent.Remove(file) : Recent.Insert(0, file)
             If Recent.Count > 5 Then Recent.RemoveAt(5)
         Catch ex As Exception

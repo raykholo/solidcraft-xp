@@ -78,18 +78,34 @@ Public Class LayeredCalvin
     Dim scale As Single = CSng(Math.Max(0.1, 1 - (frame Mod 12) / 12.0))
     g.TranslateTransform(48, 48) : g.ScaleTransform(scale, scale) : g.TranslateTransform(-48, -48) : jaw = 65
    End If
-   g.FillRectangle(Brushes.Silver, 28, 10, 12, 72)
-   g.FillRectangle(Brushes.Gray, 16, jaw, 52, 17)
-   g.FillRectangle(Brushes.Silver, 28, 75, 40, 10)
+   Dim steel As New Drawing2D.LinearGradientBrush(New Rectangle(12, 8, 72, 80), Color.WhiteSmoke, Color.SlateGray, 30.0F)
+   Dim edge As New Pen(Color.FromArgb(55, 65, 78), 1.5F)
+   Dim beam As New Drawing2D.GraphicsPath()
+   beam.AddPolygon(New Point() {New Point(26, 8), New Point(39, 8), New Point(39, 72), New Point(72, 72), New Point(72, 81), New Point(26, 81)})
+   g.FillPath(steel, beam) : g.DrawPath(edge, beam)
+   g.FillRectangle(steel, 29, 81, 5, 12) : g.DrawRectangle(edge, 29, 81, 5, 12)
    Dim i As Integer
-   For i = 0 To 8
-    g.DrawLine(Pens.DimGray, 29, 12 + i * 8, 36, 12 + i * 8)
+   Dim engraving As New Font("Tahoma", 5)
+   For i = 0 To 12
+    Dim tick As Integer = 4
+    If i Mod 3 = 0 Then tick = 8
+    g.DrawLine(Pens.DimGray, 28, 11 + i * 4, 28 + tick, 11 + i * 4)
+    If i Mod 3 = 0 Then g.DrawString(CStr(i \ 3), engraving, Brushes.DimGray, 39, 8 + i * 4)
    Next
-   g.FillEllipse(Brushes.White, 18, jaw, 15, 15) : g.FillEllipse(Brushes.White, 38, jaw, 15, 15)
-   If frame Mod 60 <> 0 Then
-    g.FillEllipse(Brushes.Black, 23, jaw + 4, 5, 6) : g.FillEllipse(Brushes.Black, 43, jaw + 4, 5, 6)
-   End If
-   g.FillPolygon(Brushes.RoyalBlue, New Point() {New Point(18, 52), New Point(44, 64), New Point(44, 52), New Point(18, 64)})
+   Dim slider As New Drawing2D.GraphicsPath()
+   slider.AddPolygon(New Point() {New Point(16, jaw - 6), New Point(50, jaw - 6), New Point(50, jaw + 14), New Point(72, jaw + 14), New Point(72, jaw + 23), New Point(16, jaw + 23)})
+   g.FillPath(steel, slider) : g.DrawPath(edge, slider)
+   g.DrawLine(Pens.WhiteSmoke, 20, jaw + 19, 68, jaw + 19)
+   For i = 0 To 1
+    Dim x As Integer = 17 + i * 19
+    g.FillEllipse(Brushes.White, x, jaw - 10, 18, 21) : g.DrawEllipse(edge, x, jaw - 10, 18, 21)
+    g.FillEllipse(Brushes.MidnightBlue, x + 7, jaw - 3, 8, 11)
+    g.FillEllipse(Brushes.White, x + 8, jaw - 2, 3, 4)
+    g.DrawArc(edge, x, jaw - 16, 17, 9, 205, 125)
+   Next
+   g.FillPolygon(Brushes.RoyalBlue, New Point() {New Point(18, jaw + 25), New Point(32, jaw + 30), New Point(46, jaw + 25), New Point(46, jaw + 38), New Point(32, jaw + 32), New Point(18, jaw + 38)})
+   g.FillEllipse(Brushes.DodgerBlue, 28, jaw + 27, 8, 8)
+   beam.Dispose() : slider.Dispose() : steel.Dispose() : edge.Dispose() : engraving.Dispose()
   Finally
    g.Dispose()
   End Try
