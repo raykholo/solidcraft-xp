@@ -105,12 +105,16 @@ def main():
                     time.sleep(.1)
                 raise AssertionError('Startup did not finish: '+say('look'))
             def openpart(path):
+                if not path.is_file():
+                    raise FileNotFoundError("Smoke part does not exist: "+str(path))
                 say('open '+str(path.resolve()))
                 deadline = time.monotonic() + 30
                 while time.monotonic() < deadline:
                     text = say('look')
                     if 'upgraded to SolidCraft XP' in text:
                         say('ok')
+                    elif '#32770:' in text:
+                        raise AssertionError('Opening '+str(path)+' was blocked by a dialog:\n'+text)
                     # The part is installed only after the upgrade box is answered.
                     if path.stem.lower() in text.lower() and 'upgraded to SolidCraft XP' not in text:
                         return
@@ -274,7 +278,7 @@ def main():
                 click(button); time.sleep(1.5)
                 assert say('features') == before, 'Crash gag changed part'
             # Broken mesh and letter/undo/refusal paths must be observable.
-            openpart(root/'tests/fixtures/broken.scxp')
+            openpart(root/'tests/fixtures/invalid/broken.scxp')
             gag('scan')
             report = say('look')
             match = re.search(r'(\d+) open edges', report)

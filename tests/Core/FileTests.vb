@@ -9,6 +9,14 @@ Public Class FileTests
     Private Shared Sub Check(ByVal value As Boolean, ByVal message As String)
         If Not value Then Throw New Exception(message)
     End Sub
+    <Test()> Public Sub BrokenScanSmokeFixture()
+        Dim p As Part = PartFile.Load("tests/fixtures/invalid/broken.scxp")
+        Dim built As BuildResult = Builder.Build(p)
+        Check(p.Title = "broken", "Broken scan fixture must open with its expected title")
+        Check(built.Mesh.Triangles.Length > 0, "Broken scan fixture must contain actual geometry")
+        Check(MeshCheck.OpenEdgeCount(built.Mesh) > 0, "Broken scan must report real open edges")
+        Check(built.Errors.ContainsKey(8), "Broken scan must report the invalid fillet")
+    End Sub
     <Test()> Public Sub FirewallSmokeFixture()
         Dim p As Part = PartFile.Load("tests/fixtures/firewall.scxp")
         Dim built As BuildResult = Builder.Build(p)
