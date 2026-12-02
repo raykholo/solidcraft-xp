@@ -1,7 +1,0 @@
-<Project>
-<PropertyGroup><BaseIntermediateOutputPath>../../../.lane/obj/tests/</BaseIntermediateOutputPath></PropertyGroup>
-<Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk"/>
-<PropertyGroup><TargetFramework>net8.0</TargetFramework><OutputType>Exe</OutputType><RootNamespace></RootNamespace><EnableDefaultCompileItems>false</EnableDefaultCompileItems><BaseIntermediateOutputPath>../../../.lane/obj/tests/</BaseIntermediateOutputPath><OutputPath>../../../.lane/bin/tests/</OutputPath></PropertyGroup>
-<ItemGroup><Compile Include="../../../src/App/View/ViewMath.vb"/><Compile Include="Tests.vb"/></ItemGroup>
-<Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk"/>
-</Project>

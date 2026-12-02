@@ -1,5 +1,5 @@
 # Lane A calls this after tools/ci/build.ps1 has produced out/.
-param([string]$Out = "out", [switch]$SkipSmoke)
+param([string]$Out = ".lane/windows", [switch]$SkipSmoke, [switch]$Release)
 $ErrorActionPreference = "Stop"
 function Checked([scriptblock]$Command) {
     & $Command
@@ -10,6 +10,7 @@ Checked { python tools/mksetupart.py }
 if (-not $SkipSmoke) {
     Checked { python tools/ci/smoke.py "$Out/SolidCraftXP.exe" shots }
 }
+if (-not $Release) { return }
 # Install Inno Setup 5.6.1 in the runner image; never substitute a newer version.
 $iscc = (Get-Command ISCC.exe -ErrorAction Stop).Source
 if ((Get-Item $iscc).VersionInfo.FileVersion -notlike "5.6.1*") {

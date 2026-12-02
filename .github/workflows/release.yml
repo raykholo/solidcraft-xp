@@ -27,7 +27,7 @@ jobs:
         run: |
           & tools/ci/build.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & tools/ci/after-build.ps1
+          & tools/ci/after-build.ps1 -Out .lane/windows -Release
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -37,10 +37,10 @@ jobs:
         with:
           name: SolidCraftXP-1.0-candidate
           path: |
-            out/SolidCraftXP-1.0.zip
-            out/SolidCraftXP-1.0-Setup.exe
-            out/SolidCraftXP-1.0.iso
-            out/SHA256SUMS
+            .lane/windows/SolidCraftXP-1.0.zip
+            .lane/windows/SolidCraftXP-1.0-Setup.exe
+            .lane/windows/SolidCraftXP-1.0.iso
+            .lane/windows/SHA256SUMS
           if-no-files-found: error
   publish:
     needs: release

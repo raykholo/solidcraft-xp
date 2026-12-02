@@ -5,6 +5,13 @@
 /out:.lane/windows/SolidCraft.Core.dll
 /reference:System.dll,System.Xml.dll
 /imports:System,Microsoft.VisualBasic
+src/Core/Export/DxfWriter.vb
+src/Core/Export/Exporters.vb
+src/Core/Geometry/KernelModel.vb
+src/Core/Geometry/Mesh.vb
+src/Core/Geometry/modKernel.vb
+src/Core/Geometry/modMesh.vb
+src/Core/Geometry/modSheetMetal.vb
 src/Core/Model/Feature.vb
 src/Core/Model/Part.vb
 src/Core/PartFile.vb

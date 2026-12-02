@@ -1,7 +1,0 @@
-<Project>
-<PropertyGroup><BaseIntermediateOutputPath>../../../.lane/obj/view/</BaseIntermediateOutputPath></PropertyGroup>
-<Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk"/>
-<PropertyGroup><TargetFramework>net48</TargetFramework><RootNamespace></RootNamespace><OptionStrict>On</OptionStrict><EnableDefaultCompileItems>false</EnableDefaultCompileItems><BaseIntermediateOutputPath>../../../.lane/obj/view/</BaseIntermediateOutputPath><OutputPath>../../../.lane/bin/view/</OutputPath></PropertyGroup>
-<ItemGroup><Compile Include="*.vb"/><Reference Include="System.Windows.Forms"/><Reference Include="System.Drawing"/></ItemGroup>
-<Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk"/>
-</Project>

@@ -12,5 +12,9 @@ src/App/PartWindow.vb
 src/App/Program.vb
 src/App/RemoteControl.vb
 src/App/Skin.vb
-src/App/Stub/PartView.vb
-src/App/Stub/StubBuilder.vb
+src/App/View/Gl.vb
+src/App/View/GlView.vb
+src/App/View/PipesControl.vb
+src/App/View/ViewMath.vb
+src/App/View/ViewRemote.vb
+src/App/IPartView.vb

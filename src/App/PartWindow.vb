@@ -8,19 +8,34 @@ Public Class PartWindow
     Public Dirty As Boolean
     Public Tree As New TreeView()
     Private props As New ListView()
-    Private viewControl As New WireView()
+    Public ViewControl As New PipesControl()
+    Public Result As New BuildResult()
     Public View As IPartView = viewControl
     Public Sub New()
+        Dim arg As String
+        For Each arg In Environment.GetCommandLineArgs()
+            If arg.ToUpperInvariant().StartsWith("/IDLE:") Then ViewControl.IdleSeconds = Integer.Parse(arg.Substring(6))
+        Next
         Width = 650 : Height = 470
         Tree.Dock = DockStyle.Left : Tree.Width = 150
         props.Dock = DockStyle.Bottom : props.Height = 95 : props.View = System.Windows.Forms.View.Details
         props.Columns.Add("Property", 110) : props.Columns.Add("Value", 160)
         viewControl.Dock = DockStyle.Fill
         Controls.Add(viewControl) : Controls.Add(props) : Controls.Add(Tree)
+        AddHandler ViewControl.FacePicked, AddressOf Picked
+        AddHandler ViewControl.GraphicsFallback, AddressOf Fallback
         AddHandler Tree.AfterSelect, AddressOf Selected
         AddHandler Tree.DoubleClick, AddressOf EditFeature
         AddHandler Closing, AddressOf AskSave
         RefreshPart()
+    End Sub
+    Private Sub Picked(ByVal id As Integer)
+        If id > 0 And id <= Tree.Nodes.Count Then Tree.SelectedNode = Tree.Nodes(id - 1)
+    End Sub
+    Private Sub Fallback(ByVal message As String)
+        Dim tip As New ToolTip()
+        tip.SetToolTip(ViewControl, message)
+        Text = Model.Title & " - " & message
     End Sub
     Public Sub RefreshPart()
         Text = Model.Title : Tree.Nodes.Clear()
@@ -30,7 +45,16 @@ Public Class PartWindow
             n.Tag = f
             If f.Suppressed Or f.Kind = 9 Then n.ForeColor = Color.Gray
         Next
-        View.ShowPart(Model)
+        Result = Builder.Build(Model)
+        View.SetMesh(Result.Mesh)
+        Dim entry As System.Collections.DictionaryEntry
+        For Each entry In Result.Errors
+            Dim index As Integer = CInt(entry.Key) - 1
+            If index >= 0 And index < Tree.Nodes.Count Then
+                Tree.Nodes(index).ForeColor = Color.Red
+                Tree.Nodes(index).Text &= " [" & CStr(entry.Value) & "]"
+            End If
+        Next
     End Sub
     Public Sub EditFeature(ByVal sender As Object, ByVal e As EventArgs)
         If Tree.SelectedNode Is Nothing Then Return

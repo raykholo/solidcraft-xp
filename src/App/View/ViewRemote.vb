@@ -9,6 +9,7 @@ Public Class ViewRemote
         target = value
     End Sub
     Public Function Execute(ByVal arguments As String) As String
+        target.Focus()
         Dim w() As String = arguments.Trim().Split(" "c)
         Select Case w(0).ToLowerInvariant()
             Case "cube"

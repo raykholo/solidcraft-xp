@@ -1,12 +1,12 @@
 Option Strict On
 Imports System
-Module Tests
+Public Class ViewTests
     Private count As Integer
     Private Sub Check(ByVal ok As Boolean)
         count += 1
         If Not ok Then Throw New Exception("Check " & count & " failed")
     End Sub
-    Sub Main()
+    <Test()> Public Sub ViewMathChecks()
         Dim q() As Double = ViewMath.Trackball(0, 0, 0.5, 0)
         Check(Math.Abs(q(3) * q(3) + ViewMath.Dot(q, q) - 1) < 0.00000001)
         Dim v() As Double = ViewMath.Transform(ViewMath.Matrix(q), 0, 0, 1)
@@ -36,6 +36,6 @@ Module Tests
         Check(smooth(1) > 0 And smooth(2) > 0.98)
         Dim grass() As Double = ViewMath.Grass(0.1)
         Check(grass(1) > grass(0) And grass(1) > grass(2))
-        Console.WriteLine("Tests run: " & count & ", Failures: 0")
+
     End Sub
-End Module
+End Class

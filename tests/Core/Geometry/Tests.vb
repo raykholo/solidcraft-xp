@@ -2,11 +2,7 @@ Imports System
 Imports System.IO
 Imports System.Reflection
 Imports System.Globalization
-Imports SolidCraft.Core
-<AttributeUsage(AttributeTargets.Method)> Public Class TestAttribute
- Inherits Attribute
-End Class
-Module Tests
+Public Class GeometryTests
  Private Sub Assert(ByVal value As Boolean, ByVal message As String)
   If Not value Then Throw New Exception(message)
  End Sub
@@ -91,7 +87,7 @@ Module Tests
  <Test()> Public Sub LegacySamples()
   Dim path As String
   For Each path In Directory.GetFiles("tests/fixtures","*.sc*")
-   Dim p As Part=SampleReader.Read(path), m As Mesh=Check(p)
+   Dim p As Part=PartFile.Load(path), m As Mesh=Check(p)
    Near(MeshCheck.Volume(m),Expected(System.IO.Path.GetFileName(path)))
    If path.EndsWith("Mounting Plate.sc98") Then StlWriter.Write(m,".lane/mounting.stl",p.Title)
   Next
@@ -122,19 +118,4 @@ Module Tests
   p=Box() : CType(p.Features(1),Feature).Ref=9
   Assert(Builder.Build(p).Errors.ContainsKey(2),"Reference error missing")
  End Sub
- Public Function Main() As Integer
-  Dim start As DateTime=DateTime.UtcNow, n As Integer=0, failures As Integer=0, method As MethodInfo
-  For Each method In GetType(Tests).GetMethods(BindingFlags.Public Or BindingFlags.Static)
-   If method.IsDefined(GetType(TestAttribute),False) Then
-    n+=1
-    Try
-     method.Invoke(Nothing,Nothing)
-    Catch ex As Exception
-     failures+=1 : Console.WriteLine(method.Name & ": " & ex.ToString())
-    End Try
-   End If
-  Next
-  Console.WriteLine("Tests run: " & n.ToString() & ", Failures: " & failures.ToString() & ", Time: " & (DateTime.UtcNow-start).TotalSeconds.ToString("F3",CultureInfo.InvariantCulture) & " seconds")
-  Return failures
- End Function
-End Module
+End Class

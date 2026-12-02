@@ -35,7 +35,7 @@ Public Class MainWindow
                 Case "File" : entries = "New|Open|Save|Save As|Exit"
                 Case "Sketch" : entries = "Rectangle|Circle"
                 Case "Features" : entries = "Extrude|Revolve|Hole|Fillet|Chamfer"
-                Case "View" : entries = "Display Properties|Large icons|Show text labels"
+                Case "View" : entries = "Wireframe|Flat|Smooth|Shaded with Edges|Display Properties|Large icons|Show text labels"
                 Case "Help" : entries = "About"
             End Select
             Dim entry As String
@@ -193,6 +193,12 @@ Public Class MainWindow
             Case "Save", "Save As"
                 If Not p Is Nothing Then p.SavePart(command = "Save As")
             Case "Exit" : Close()
+            Case "Wireframe", "Flat", "Smooth", "Shaded with Edges"
+                p = TryPart()
+                If Not p Is Nothing Then
+                    Dim mode As Integer = Array.IndexOf(New String() {"Wireframe", "Flat", "Smooth", "Shaded with Edges"}, command)
+                    p.View.SetShading(CType(mode, ShadingMode))
+                End If
             Case "Display Properties" : ShowDisplay()
             Case "Large icons"
                 If tools.ImageList.ImageSize.Width = 24 Then
@@ -367,6 +373,10 @@ Public Class MainWindow
             Dim child As Form
             For Each child In MdiChildren
                 CType(child, SkinForm).ApplyTheme()
+                If TypeOf child Is PartWindow Then
+                    CType(child, PartWindow).ViewControl.BackgroundMode = BackgroundChoice
+                    CType(child, PartWindow).ViewControl.Invalidate()
+                End If
             Next
             bar.BackColor = Accent() : WriteSettings()
         End If

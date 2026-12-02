@@ -84,14 +84,26 @@ Public Class RemoteControl
                 If Not Form.ActiveForm Is Nothing AndAlso Not Form.ActiveForm Is host Then answer = Describe(Form.ActiveForm) & vbLf & answer
             ElseIf line = "rect" Then
                 answer = host.Bounds.ToString()
+            ElseIf line.StartsWith("view ") Then
+                If host.TryPart() Is Nothing Then Throw New InvalidOperationException("No active part")
+                answer = New ViewRemote(host.TryPart().ViewControl).Execute(line.Substring(5))
+            ElseIf line = "volume" Then
+                answer = "0"
+                If Not host.TryPart() Is Nothing Then answer = MeshCheck.Volume(Builder.Build(host.TryPart().Model).Mesh).ToString("R", Globalization.CultureInfo.InvariantCulture)
             ElseIf line = "features" Then
                 answer = ""
                 Dim p As PartWindow = host.TryPart()
                 If Not p Is Nothing Then
+                    Dim result As BuildResult = Builder.Build(p.Model)
+                    Dim index As Integer = 0
                     Dim f As Feature
                     For Each f In p.Model.Features
-                        answer &= f.Kind & " " & f.Name & " errors: none" & vbLf
+                        index += 1
+                        answer &= f.Kind & " " & f.Name
+                        If result.Errors.ContainsKey(index) Then answer &= " error: " & CStr(result.Errors(index))
+                        answer &= vbLf
                     Next
+                    If result.Errors.ContainsKey(0) Then answer &= "error: " & CStr(result.Errors(0)) & vbLf
                 End If
             ElseIf line.StartsWith("shot ") Then
                 Dim image As New Bitmap(host.Width, host.Height)

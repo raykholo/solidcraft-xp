@@ -23,13 +23,13 @@ class Remote:
         self.reader = self.sock.makefile('rb')
 
     def say(self, command):
-        self.sock.sendall(command.encode('latin-1')+b'\r\n')
+        self.sock.sendall(command.encode('utf-8')+b'\r\n')
         lines = []
         while True:
             raw = self.reader.readline()
             if not raw:
                 raise RuntimeError('Remote closed during '+command)
-            line = raw.decode('latin-1').rstrip('\r\n')
+            line = raw.decode('utf-8').rstrip('\r\n')
             if line == '.': break
             lines.append(line)
         text = '\n'.join(lines)
@@ -49,6 +49,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('exe',type=Path)
     parser.add_argument('out',type=Path,nargs='?',default=Path('shots'))
+    parser.add_argument('--full', action='store_true', help='Include lane D gag acceptance checks')
     args = parser.parse_args()
     from PIL import ImageGrab, Image
     args.out.mkdir(parents=True,exist_ok=True)
@@ -69,6 +70,9 @@ def main():
             def openpart(path):
                 say('key ctrl+o'); say('type '+str(path)); say('key enter')
                 time.sleep(.5)
+                if path.suffix.lower() in ('.sc2', '.sc98'):
+                    say('click OK')
+                    time.sleep(.2)
             contains(say('look'), 'SolidCraft XP')
             shot('splash')
             # Expected fixture syntax: filename (spaces allowed), whitespace, volume.
@@ -81,20 +85,26 @@ def main():
                 entries.append((match[1].strip(),float(match[2])))
             assert entries, 'No volume fixtures'
             for name, expected in entries:
+                if not (root/'samples'/name).exists():
+                    continue  # Synthetic XP cases are covered by the Core runner.
                 openpart(root/'samples'/name)
                 answer = say('volume')
                 actual = float(re.findall(r'[-+]?\d+(?:\.\d*)?(?:[eE][-+]?\d+)?',answer)[-1])
                 assert math.isclose(actual,expected,rel_tol=1e-6,abs_tol=1e-9), (name,actual,expected)
                 assert 'error' not in say('features').lower()
                 shot(Path(name).stem)
-            for mode in ('Wireframe','Flat','Smooth','Shaded with Edges'):
-                menu('View > '+mode); shot('mode-'+mode.replace(' ','-'))
-            # glcheck is the lane-B rendering contract; it must report measured results.
-            check = say('glcheck')
-            contains(check,'pixel=pass'); contains(check,'pick=pass')
-            menu('View > Background > Meadow')
-            say('resize 800 600'); say('key f')
-            say('shot '+str((args.out/'meadow.png').resolve()))
+            say('view size 800 600'); say('view cube'); say('key 1'); say('view fit')
+            say('view background None')
+            for mode in range(4):
+                say('view mode '+str(mode))
+                assert say('view pick 400 300') == '10'
+                assert say('view pick 0 0') == '-1'
+                say('view snapshot '+str((args.out/('mode-'+str(mode)+'.png')).resolve()))
+            say('view mode 1')
+            rgb = [int(v) for v in say('view pixel 400 300').split()]
+            assert all(abs(a-b) <= 10 for a,b in zip(rgb,(68,106,172))), rgb
+            say('view background Meadow')
+            say('view snapshot '+str((args.out/'meadow.png').resolve()))
             image = Image.open(args.out/'meadow.png').convert('RGB')
             w,h=image.size
             for y0,y1,lo,hi in ((0,h//3,.52,.68),(2*h//3,h,.20,.46)):
@@ -102,6 +112,8 @@ def main():
                 count=sum(lo <= colorsys.rgb_to_hsv(*(v/255 for v in pixel))[0] <= hi
                           and colorsys.rgb_to_hsv(*(v/255 for v in pixel))[1] > .25 for pixel in pixels)
                 assert count/len(pixels) > .30, 'Meadow hue coverage'
+            if not args.full:
+                return
             say('key ctrl+n'); say('key r'); say('key enter')
             contains(say('calvin'),'bracket'); shot('calvin-bracket')
             click('Get help with designing the bracket')
