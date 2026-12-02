@@ -73,6 +73,9 @@ def main():
                 while time.monotonic() < deadline:
                     status = say('gagstatus')
                     if status.startswith('CrashDialog:'):
+                        report = say('crashinfo')
+                        (args.out/'crash-details.txt').write_text(report, encoding='utf-8')
+                        assert report.startswith('Crash kind: scheduled'), 'Unexpected application exception:\n'+report
                         before = say('features')
                         click("Don't Send")
                         assert say('features') == before, 'Scheduled crash changed part'
@@ -286,6 +289,14 @@ def main():
             r = Remote(log); say = r.say
             openpart(saved[-1]); assert 'error' not in say('features').lower()
         finally:
+            # Keep real exception evidence even when the process exits before a reply.
+            crash_log = Path(os.environ.get('APPDATA', ''))/'SolidCraft XP/crash.log'
+            try:
+                if crash_log.is_file():
+                    (args.out/'application-crash.log').write_bytes(crash_log.read_bytes())
+            except OSError as error:
+                log.write('Could not preserve application crash log: '+str(error)+'\n')
+                log.flush()
             if r: r.close()
             if p.poll() is None: p.terminate()
             p.wait(timeout=15)

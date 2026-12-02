@@ -165,6 +165,15 @@ Public Class RemoteControl
             If line = "look" Then
                 answer = NativeWindows("") & Describe(host)
                 If Not Form.ActiveForm Is Nothing AndAlso Not Form.ActiveForm Is host Then answer = Describe(Form.ActiveForm) & vbLf & answer
+            ElseIf line = "crashinfo" Then
+                answer = "No crash dialog"
+                Dim window As Form
+                For Each window In Application.OpenForms
+                    If window.Visible AndAlso TypeOf window Is SolidCraft.AppGags.CrashDialog Then
+                        answer = CType(window, SolidCraft.AppGags.CrashDialog).ReportText()
+                        Exit For
+                    End If
+                Next
             ElseIf line = "gagstatus" Then
                 answer = host.GagHost.BlockingReason()
                 If answer = "" Then answer = "ready"

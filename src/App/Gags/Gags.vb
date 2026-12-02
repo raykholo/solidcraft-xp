@@ -175,6 +175,11 @@ Public Class CrashDialog
   CancelAction.Text = "Don't Send"
   AddHandler NextButton.Click, AddressOf SendReport
  End Sub
+ Public Function ReportText() As String
+  Dim kind As String = "scheduled"
+  If realCrash Then kind = "real"
+  Return "Crash kind: " & kind & Environment.NewLine & details
+ End Function
  Private Sub ShowDetails(ByVal sender As Object, ByVal e As LinkLabelLinkClickedEventArgs)
   Dim dialog As New Form() : dialog.Text = "Error signature" : dialog.Size = New Size(600, 400)
   Dim signature As New Label() : signature.Text = GagText.CrashSignature : signature.Dock = DockStyle.Top : signature.Height = 60
