@@ -1,0 +1,41 @@
+Option Strict On
+Imports System
+Module Tests
+    Private count As Integer
+    Private Sub Check(ByVal ok As Boolean)
+        count += 1
+        If Not ok Then Throw New Exception("Check " & count & " failed")
+    End Sub
+    Sub Main()
+        Dim q() As Double = ViewMath.Trackball(0, 0, 0.5, 0)
+        Check(Math.Abs(q(3) * q(3) + ViewMath.Dot(q, q) - 1) < 0.00000001)
+        Dim v() As Double = ViewMath.Transform(ViewMath.Matrix(q), 0, 0, 1)
+        Check(Math.Abs(v(0) - 0.5) < 0.00000001)
+        Check(Math.Abs(v(2) - Math.Sqrt(0.75)) < 0.00000001)
+        q = ViewMath.Trackball(0, 0, 0, 0)
+        Check(q(3) = 1)
+        Dim vertices() As Double = New Double() {0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1}
+        Dim normals() As Double = ViewMath.Normals(vertices, New Integer() {0, 1, 2, 0, 3, 1})
+        Check(normals(2) = 1 And normals(10) = 1 And normals(11) = 0)
+        Dim b() As Double = ViewMath.FitBounds(vertices, 800, 600)
+        Check(b(0) = 0.5 And b(1) = 0.5 And b(2) = 0.5)
+        Check(b(3) * Math.Sqrt(0.75) <= 240.0000001)
+        Check(Math.Abs(ViewMath.HillHeight(0, 0) - (0.18 * Math.Sin(0.4) + 0.07 * Math.Sin(1.2))) < 0.00000001)
+        Dim c() As Double = ViewMath.Clouds(), d() As Double = ViewMath.Clouds(), i As Integer
+        For i = 0 To c.Length - 1
+            Check(c(i) = d(i))
+        Next
+        Dim ring() As Double = ViewMath.PipeRing(New Double() {0, 0, 0}, New Double() {0, 0, 10}, 2, 12)
+        For i = 0 To 11
+            Check(Math.Abs(ring(i * 6) ^ 2 + ring(i * 6 + 1) ^ 2 - 4) < 0.0000001)
+            Check(ring(i * 6 + 2) = 0 And ring(i * 6 + 5) = 10)
+        Next
+        Dim edge() As Integer = ViewMath.Edges(New Double() {0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0}, New Integer() {0, 1, 2, 0, 2, 3})
+        Check(edge.Length = 8)
+        Dim smooth() As Double = ViewMath.Normals(New Double() {0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1, 0.2}, New Integer() {0, 1, 2, 1, 0, 3})
+        Check(smooth(1) > 0 And smooth(2) > 0.98)
+        Dim grass() As Double = ViewMath.Grass(0.1)
+        Check(grass(1) > grass(0) And grass(1) > grass(2))
+        Console.WriteLine("Tests run: " & count & ", Failures: 0")
+    End Sub
+End Module
