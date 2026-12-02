@@ -152,7 +152,13 @@ Public Class CrashDialog
  Private sendStage As Integer
  Public Sub New(ByVal technical As String, ByVal realException As Boolean)
   MyBase.New("SolidCraft XP", "SolidCraft XP has encountered a problem and needs to close. We are sorry for the inconvenience." & Environment.NewLine & GagText.CrashSignature & Environment.NewLine & technical)
-  Body.Height = 60
+  Body.SetBounds(0, 0, 540, 76)
+  Body.Padding = New Padding(62, 10, 16, 10)
+  Body.Font = New Font("Tahoma", 10, FontStyle.Bold)
+  Dim emblem As New PictureBox()
+  emblem.Image = SystemIcons.Error.ToBitmap() : emblem.BackColor = Color.RoyalBlue
+  emblem.SetBounds(14, 20, 32, 32) : Controls.Add(emblem) : emblem.BringToFront()
+  Icon = SystemIcons.Error
   details = technical : realCrash = realException
   Body.Text = "SolidCraft XP has encountered a problem and needs to close. We are sorry for the inconvenience."
   Dim explanation As New Label()

@@ -35,6 +35,11 @@ Public Class RemoteControl
     Private Declare Function GetWindowThreadProcessId Lib "user32.dll" (ByVal h As IntPtr, ByRef process As Integer) As Integer
     Private Declare Function IsWindowVisible Lib "user32.dll" (ByVal h As IntPtr) As Boolean
     Private Declare Function PostMessage Lib "user32.dll" Alias "PostMessageA" (ByVal h As IntPtr, ByVal message As Integer, ByVal w As IntPtr, ByVal l As IntPtr) As Boolean
+    Private Declare Function SendMessageTimeout Lib "user32.dll" Alias "SendMessageTimeoutA" (ByVal h As IntPtr, ByVal message As Integer, ByVal w As IntPtr, ByVal text As StringBuilder, ByVal flags As Integer, ByVal timeout As Integer, ByRef result As IntPtr) As IntPtr
+    Private Sub ReadCaption(ByVal h As IntPtr, ByVal text As StringBuilder)
+        Dim result As IntPtr
+        SendMessageTimeout(h, &HD, New IntPtr(text.Capacity), text, 2, 100, result)
+    End Sub
     Private Declare Function GetFocus Lib "user32.dll" () As IntPtr
     Private Declare Function NativeMessage Lib "user32.dll" Alias "SendMessageA" (ByVal h As IntPtr, ByVal message As Integer, ByVal w As IntPtr, ByVal l As IntPtr) As IntPtr
     Private Declare Function TextMessage Lib "user32.dll" Alias "SendMessageA" (ByVal h As IntPtr, ByVal message As Integer, ByVal w As IntPtr, ByVal text As String) As IntPtr
@@ -57,7 +62,7 @@ Public Class RemoteControl
     End Function
     Private Function NativeWindows(ByVal click As String) As String
         Dim active As New StringBuilder(512)
-        GetWindowText(GetForegroundWindow(), active, active.Capacity)
+        ReadCaption(GetForegroundWindow(), active)
         Dim h As IntPtr = GetWindow(GetDesktopWindow(), 5), result As String = "Active window: " & active.ToString() & vbLf
         Dim process As Integer
         While h <> IntPtr.Zero
@@ -69,7 +74,7 @@ Public Class RemoteControl
     End Function
     Private Function NativeChildren(ByVal h As IntPtr, ByVal click As String) As String
         Dim text As New StringBuilder(512)
-        GetWindowText(h, text, text.Capacity)
+        ReadCaption(h, text)
         Dim caption As String = text.ToString().Replace("&", "")
         If click <> "" And String.Compare(caption, click, True) = 0 Then PostMessage(h, &HF5, IntPtr.Zero, IntPtr.Zero)
         Dim result As String = ""
@@ -125,6 +130,9 @@ Public Class RemoteControl
                 waitUntil = DateTime.UtcNow.AddMilliseconds(Double.Parse(line.Substring(5), Globalization.CultureInfo.InvariantCulture))
                 pending = "_waitdone" & vbLf & pending : Return
             End If
+            If line = "ready" Then
+                Reply(host.GagHost.StartupComplete.ToString()) : Return
+            End If
             If line = "look" Then
                 Reply(NativeWindows("") & description) : Return
             End If
@@ -149,6 +157,7 @@ Public Class RemoteControl
         HandleLine(request.Line)
     End Sub
     Private Sub HandleLine(ByVal line As String)
+        Dim replied As Boolean = False
         Try
             ' Reply before opening a modal dialog so the next command can close it.
             Dim answer As String = "ok"
@@ -168,7 +177,11 @@ Public Class RemoteControl
             ElseIf line.StartsWith("view ") Then
                 If host.TryPart() Is Nothing Then Throw New InvalidOperationException("No active part")
                 answer = New ViewRemote(host.TryPart().ViewControl).Execute(line.Substring(5))
+            ElseIf line = "document" Then
+                If host.TryPart() Is Nothing Then Throw New InvalidOperationException("No active part")
+                answer = host.TryPart().Model.Title
             ElseIf line = "volume" Then
+                If host.TryPart() Is Nothing Then Throw New InvalidOperationException("No active part")
                 answer = "0"
                 If Not host.TryPart() Is Nothing Then answer = MeshCheck.Volume(Builder.Build(host.TryPart().Model).Mesh).ToString("R", Globalization.CultureInfo.InvariantCulture)
             ElseIf line = "features" Then
@@ -201,9 +214,18 @@ Public Class RemoteControl
                 pending = "_waitdone" & vbLf & pending
                 Return
             End If
-            Reply(answer)
+            If line.StartsWith("gag ") Then
+                Dim name As String = line.Substring(4).ToLowerInvariant()
+                If Array.IndexOf(New String() {"crash", "calvin", "balloon", "balloons", "activation", "sp2", "splash", "security", "messenger", "cd", "help", "tour", "recover", "autorecover", "information", "infobar"}, name) < 0 Then Throw New ArgumentException("Unknown gag: " & name)
+            End If
+            If line.StartsWith("gag ") Or line.StartsWith("menu ") Then
+                If Not host.GagHost.CanFire() Then Throw New InvalidOperationException("Action refused while startup, a dialog or a rebuild is active.")
+            End If
+            Reply(answer) : replied = True
             If line = "crash real" Then
                 Throw New InvalidOperationException("Forced remote exception.")
+            ElseIf line.StartsWith("open ") Then
+                host.OpenPart(line.Substring(5))
             ElseIf line.StartsWith("gag ") Then
                 host.FireGag(line.Substring(4))
             ElseIf line.StartsWith("menu ") Then
@@ -225,6 +247,8 @@ Public Class RemoteControl
                     Case "enter", "tab", "esc", "escape", "left", "right", "up", "down", "f5" : key = "{" & key & "}"
                 End Select
                 SendKeys.Send(key)
+            ElseIf line = "click balloon" Then
+                host.GagHost.Balloons.Clicked(Me, EventArgs.Empty)
             ElseIf line.StartsWith("click ") Or line.StartsWith("doubleclick ") Or line.StartsWith("rightclick ") Then
                 Dim verb As String = line.Substring(0, line.IndexOf(" "c))
                 Dim target As String = line.Substring(line.IndexOf(" "c) + 1)
@@ -257,7 +281,7 @@ Public Class RemoteControl
                 Program.ReportException(ex)
                 Return
             End If
-            If Not client Is Nothing Then
+            If Not client Is Nothing And Not replied Then
                 Try
                     Reply("error: " & ex.Message)
                 Catch ignored As IOException

@@ -78,6 +78,17 @@ Public Class GagController
  Private nextRecover As Double = 600
  Private nextCrash As Double
  Private nextSignIn As Double = 480
+ Public StartupComplete As Boolean
+ Private Declare Function IsWindowEnabled Lib "user32.dll" (ByVal h As IntPtr) As Boolean
+ Public Function CanFire() As Boolean
+  If Not StartupComplete OrElse Not owner.Visible OrElse Rebuilding Then Return False
+  If Not IsWindowEnabled(owner.Handle) Then Return False
+  Dim window As Form
+  For Each window In Application.OpenForms
+   If window.Visible AndAlso (window.Modal Or TypeOf window Is GagDialog Or TypeOf window Is SplashWindow) Then Return False
+  Next
+  Return True
+ End Function
  Public Modal As Boolean
  Public Rebuilding As Boolean
  Public Event BracketCreated(ByVal recipe As ArrayList)
@@ -110,7 +121,7 @@ Public Class GagController
   ShowCrash(e.Exception)
  End Sub
  Private Sub Tick(ByVal sender As Object, ByVal e As EventArgs)
-  Modal = Not Form.ActiveForm Is Nothing AndAlso Form.ActiveForm.Modal
+  If Not CanFire() Then Return
   Dim currentSecurity As String = Security.ServicePack2.ToString() & Security.FirewallOn.ToString() & Security.UpdatesOn.ToString() & Security.MonitoringOff.ToString() & Security.InstalledUpdates.Count.ToString()
   If currentSecurity <> savedSecurity Then
    savedSecurity = currentSecurity : RaiseEvent PersistSettings(Me, EventArgs.Empty)
@@ -165,6 +176,7 @@ Public Class GagController
   If Balloons.LastClicked.StartsWith("You have unused") Then RaiseEvent HideUnusedToolbar(Me, EventArgs.Empty)
  End Sub
  Public Sub ShowCrash(ByVal failure As Exception)
+  If failure Is Nothing AndAlso Not CanFire() Then Throw New InvalidOperationException("Gag refused while startup, a dialog or a rebuild is active.")
   RaiseEvent SaveAutoRecover(Me, EventArgs.Empty)
   Dim technical As String = Environment.StackTrace
   If Not failure Is Nothing Then technical = failure.ToString()
@@ -172,12 +184,12 @@ Public Class GagController
   dialog.Show(owner)
  End Sub
  Public Sub TriggerCalvin(ByVal action As String, ByVal text As String, ByVal firstSketch As Boolean)
-  If Not Scheduler.Allows("CALVIN") Then Return
+  If Not CanFire() OrElse Not Scheduler.Allows("CALVIN") Then Return
   Dim tip As String = Rules.Trigger(action, text, (DateTime.Now - started).TotalSeconds, firstSketch)
   If tip = CalvinRules.Blocked Then
    Dim bar As New InformationBar() : owner.Controls.Add(bar)
   ElseIf tip <> "" Then
-   Calvin.Balloon.Text = tip : Calvin.Show(owner)
+   Calvin.Balloon.Text = tip : Calvin.Present(owner)
   End If
  End Sub
  Public Function AllowFeature(ByVal kind As Integer) As Boolean

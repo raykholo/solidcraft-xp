@@ -82,7 +82,14 @@ Public Class PartWindow
             n.Tag = f
             If f.Suppressed Or f.Kind = 9 Then n.ForeColor = Color.Gray
         Next
-        Result = Builder.Build(Model)
+        Dim controller As SolidCraft.AppGags.GagController = Nothing
+        If Not MdiParent Is Nothing Then controller = CType(MdiParent, MainWindow).GagHost
+        If Not controller Is Nothing Then controller.Rebuilding = True
+        Try
+            Result = Builder.Build(Model)
+        Finally
+            If Not controller Is Nothing Then controller.Rebuilding = False
+        End Try
         View.SetMesh(Result.Mesh)
         Dim entry As System.Collections.DictionaryEntry
         For Each entry In Result.Errors

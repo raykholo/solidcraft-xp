@@ -69,7 +69,7 @@ Public Class CalvinWindow
  Private frame As Integer
  Private clock As New Timer()
  Public Sub New()
-  FormBorderStyle = FormBorderStyle.None : TopMost = True
+  FormBorderStyle = FormBorderStyle.None : TopMost = True : ShowInTaskbar = False
   BackColor = Color.Magenta : TransparencyKey = Color.Magenta : Size = New Size(320, 200)
   Size = New Size(440, 310)
   Balloon.Font = New Font("Tahoma", 9)
@@ -98,6 +98,18 @@ Public Class CalvinWindow
  Protected Overrides Sub OnShown(ByVal e As EventArgs)
   MyBase.OnShown(e)
   surface.Location = Location : surface.Show(Me)
+ End Sub
+ Public Sub Present(ByVal main As Form)
+  StartPosition = FormStartPosition.Manual
+  Location = New Point(main.Right - Width - 16, main.Bottom - Height - 40)
+  If Not Visible Then Show(main)
+  surface.Location = Location
+  If Not surface.Visible Then surface.Show(Me)
+  BringToFront()
+ End Sub
+ Protected Overrides Sub OnVisibleChanged(ByVal e As EventArgs)
+  MyBase.OnVisibleChanged(e)
+  If Not Visible Then surface.Hide()
  End Sub
  Private Sub BracketHelp(ByVal sender As Object, ByVal e As EventArgs)
   Dim wizard As New BracketWizard()
@@ -178,25 +190,45 @@ Public Class BalloonHost
  Private shieldIcon As New NotifyIcon()
  Private messengerIcon As New NotifyIcon()
  Private twin As New Button()
+ Private needsKey As Boolean
+ Private shieldColour As Color = Color.Red
+ Private showShield As Boolean
  Public TrayText As String = "SolidCraft XP"
  Public Sub UpdateStatus(ByVal days As Integer, ByVal activated As Boolean, ByVal security As SecurityState)
-  keyIcon.Icon = SystemIcons.Information : keyIcon.Text = CStr(days) & " days left for activation" : keyIcon.Visible = Not activated
-  shieldIcon.Icon = SystemIcons.Warning : shieldIcon.Text = "Security Center: " & security.Colour() : shieldIcon.Visible = security.ServicePack2
-  messengerIcon.Icon = SystemIcons.Information : messengerIcon.Text = "SolidCraft Messenger" : messengerIcon.Visible = True
+  keyIcon.Icon = SystemIcons.Information : keyIcon.Text = CStr(days) & " days left for activation" : keyIcon.Visible = False
+  shieldIcon.Icon = SystemIcons.Warning : shieldIcon.Text = "Security Center: " & security.Colour() : shieldIcon.Visible = False
+  messengerIcon.Icon = SystemIcons.Information : messengerIcon.Text = "SolidCraft Messenger" : messengerIcon.Visible = False
+  needsKey = Not activated : showShield = security.ServicePack2
+  shieldColour = Color.FromName(security.Colour()) : twin.Invalidate()
   TrayText = icon.Text & Environment.NewLine & messengerIcon.Text
-  If keyIcon.Visible Then TrayText &= Environment.NewLine & keyIcon.Text
-  If shieldIcon.Visible Then TrayText &= Environment.NewLine & shieldIcon.Text
+  If Not activated Then TrayText &= Environment.NewLine & keyIcon.Text
+  If security.ServicePack2 Then TrayText &= Environment.NewLine & shieldIcon.Text
  End Sub
  Private queue As New BalloonQueue()
  Private popup As New Form()
  Private label As New Label()
  Public Sub New(ByVal notificationArea As Control)
-  icon.Icon = SystemIcons.Information : icon.Text = "SolidCraft XP" : icon.Visible = True
-  twin.Text = "SolidCraft XP" : notificationArea.Controls.Add(twin)
+  icon.Icon = SystemIcons.Information : icon.Text = "SolidCraft XP" : icon.Visible = False
+  twin.Text = "" : twin.Dock = DockStyle.Right : twin.Width = 190 : notificationArea.Controls.Add(twin)
   popup.FormBorderStyle = FormBorderStyle.FixedToolWindow : popup.Size = New Size(320, 100)
   label.Dock = DockStyle.Fill : label.BackColor = Color.LightYellow : popup.Controls.Add(label)
   AddHandler label.Click, AddressOf Clicked
   AddHandler twin.Click, AddressOf Clicked
+  AddHandler twin.Paint, AddressOf DrawTray
+ End Sub
+ Private Sub DrawTray(ByVal sender As Object, ByVal e As PaintEventArgs)
+  Dim g As Graphics = e.Graphics
+  g.FillEllipse(Brushes.Green, 136, 5, 7, 7) : g.FillRectangle(Brushes.Green, 134, 13, 11, 10)
+  g.FillEllipse(Brushes.RoyalBlue, 147, 5, 7, 7) : g.FillRectangle(Brushes.RoyalBlue, 145, 13, 11, 10)
+  If needsKey Then
+   g.DrawEllipse(Pens.Goldenrod, 18, 6, 9, 9) : g.DrawLine(Pens.Goldenrod, 27, 13, 37, 23)
+   g.DrawLine(Pens.Goldenrod, 33, 18, 37, 14)
+  End If
+  If showShield Then
+   Dim brush As New SolidBrush(shieldColour)
+   g.FillPolygon(brush, New Point() {New Point(80, 5), New Point(96, 5), New Point(95, 17), New Point(88, 24), New Point(81, 17)})
+   brush.Dispose()
+  End If
  End Sub
  Public Sub Enqueue(ByVal text As String)
   queue.Add(text)
@@ -212,7 +244,7 @@ Public Class BalloonHost
  End Property
  Public LastClicked As String = ""
  Public Event BalloonClicked As EventHandler
- Private Sub Clicked(ByVal sender As Object, ByVal e As EventArgs)
+ Public Sub Clicked(ByVal sender As Object, ByVal e As EventArgs)
   LastClicked = queue.Click() : popup.Hide() : RaiseEvent BalloonClicked(Me, EventArgs.Empty)
  End Sub
  Protected Overrides Sub Dispose(ByVal disposing As Boolean)

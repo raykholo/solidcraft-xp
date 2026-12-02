@@ -1,5 +1,6 @@
 """XP remote acceptance driver. Replies are Latin-1 lines terminated by a dot."""
 import argparse
+import os
 import colorsys
 import math
 import re
@@ -67,12 +68,31 @@ def main():
             def menu(path): say('menu '+path)
             def click(label): say('click '+label)
             def gag(name): say('gag '+name)
+            def dismiss_startup():
+                deadline = time.monotonic() + 30
+                while time.monotonic() < deadline:
+                    text = say('look').lower()
+                    if 'activated before you can continue' in text or 'recover ' in text:
+                        say('no')
+                    elif 'disk space' in text or 'upgraded to solidcraft' in text:
+                        say('ok')
+                    if say('ready') == 'True':
+                        return
+                    time.sleep(.1)
+                raise AssertionError('Startup did not finish: '+say('look'))
             def openpart(path):
-                say('key ctrl+o'); say('type '+str(path)); say('key enter')
-                time.sleep(.5)
-                if path.suffix.lower() in ('.sc2', '.sc98'):
-                    say('click OK')
-                    time.sleep(.2)
+                say('open '+str(path.resolve()))
+                deadline = time.monotonic() + 30
+                while time.monotonic() < deadline:
+                    text = say('look')
+                    if 'upgraded to SolidCraft XP' in text:
+                        say('ok')
+                    # The part is installed only after the upgrade box is answered.
+                    if path.stem.lower() in text.lower() and 'upgraded to SolidCraft XP' not in text:
+                        return
+                    time.sleep(.1)
+                raise AssertionError('Part did not open: '+str(path)+'\n'+say('look'))
+            dismiss_startup()
             contains(say('look'), 'SolidCraft XP')
             shot('splash')
             # Expected fixture syntax: filename (spaces allowed), whitespace, volume.

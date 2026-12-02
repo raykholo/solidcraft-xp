@@ -20,6 +20,7 @@ Public Class MainWindow
     Private sessionUsage As New Hashtable()
     Private bar As New Panel()
     Private clock As New Label()
+    Private partTasks As New Panel()
     Private tasks As New GradientPanel()
     Private WithEvents paneTimer As New Timer()
     Private paneTargets As New Hashtable()
@@ -109,10 +110,7 @@ Public Class MainWindow
         AddHandler design.Click, AddressOf DesignClick : bar.Controls.Add(design)
         clock.Text = DateTime.Now.ToString("HH:mm") : clock.Dock = DockStyle.Right : clock.Width = 70 : clock.ForeColor = Color.White
         bar.Controls.Add(clock)
-        Dim tray As New Label() : tray.Text = "SC" : tray.Name = "NotificationArea"
-        tray.TextAlign = ContentAlignment.MiddleCenter : tray.ForeColor = Color.White
-        tray.BackColor = Color.SteelBlue : tray.Width = 42 : tray.Dock = DockStyle.Right
-        bar.Controls.Add(tray)
+        partTasks.Dock = DockStyle.Fill : bar.Controls.Add(partTasks) : partTasks.BringToFront()
         Controls.Add(tasks) : Controls.Add(tools) : Controls.Add(bar) : Controls.Add(commandBar)
         commandBar.SendToBack()
         Application.AddMessageFilter(Me)
@@ -156,6 +154,7 @@ Public Class MainWindow
             OpenPart(file)
         Next
         pendingFiles.Clear()
+        GagHost.StartupComplete = True
     End Sub
     Private Sub OpenCommandMenu(ByVal sender As Object, ByVal e As EventArgs)
         Dim b As Button = CType(sender, Button), popup As New ContextMenu()
@@ -303,6 +302,11 @@ Public Class MainWindow
         sessionUsage(command) = True
         Dim p As PartWindow = TryPart()
         Select Case command
+            Case "Activate SolidCraft XP" : command = "Activate"
+            Case "Help and Support Center" : command = "Help and Support"
+            Case "SolidCraft Messenger" : command = "Messenger"
+        End Select
+        Select Case command
             Case "New"
                 p = New PartWindow() : p.MdiParent = Me : p.Show()
             Case "Open"
@@ -330,6 +334,7 @@ Public Class MainWindow
                     p.View.SetShading(CType(mode, ShadingMode))
                 End If
             Case "Display Properties" : ShowDisplay()
+            Case "Show all buttons" : ShowTools(Me, EventArgs.Empty)
             Case "Large icons"
                 If tools.ImageList.ImageSize.Width = 24 Then
                     tools.ImageList.ImageSize = New Size(32, 32)
@@ -413,16 +418,16 @@ Public Class MainWindow
     End Sub
     Private Sub ActiveChanged(ByVal sender As Object, ByVal e As EventArgs)
         Dim old As New ArrayList(), c As Control
-        For Each c In bar.Controls
+        For Each c In partTasks.Controls
             If TypeOf c.Tag Is PartWindow Then old.Add(c)
         Next
         For Each c In old
-            bar.Controls.Remove(c) : c.Dispose()
+            partTasks.Controls.Remove(c) : c.Dispose()
         Next
-        Dim child As Form, x As Integer = 104
+        Dim child As Form, x As Integer = 4
         For Each child In MdiChildren
             Dim b As New PartTaskButton() : b.Text = child.Text : b.Tag = child : b.SetBounds(x, 2, 130, 26)
-            x += 132 : AddHandler b.Click, AddressOf TaskClick : bar.Controls.Add(b)
+            x += 132 : AddHandler b.Click, AddressOf TaskClick : partTasks.Controls.Add(b)
         Next
     End Sub
     Private Sub ChildCaption(ByVal sender As Object, ByVal e As EventArgs)
@@ -536,10 +541,11 @@ Public Class MainWindow
         End If
     End Sub
     Public Sub FireGag(ByVal name As String)
+        If Not GagHost.CanFire() Then Throw New InvalidOperationException("Gag refused while startup, a dialog or a rebuild is active.")
         Select Case name.ToLowerInvariant()
             Case "crash" : GagHost.ShowCrash(Nothing)
-            Case "calvin" : GagHost.Calvin.Balloon.Text = CalvinRules.Bracket : GagHost.Calvin.Show(Me)
-            Case "balloon", "balloons" : GagHost.Balloons.Enqueue("Your part has been saved.")
+            Case "calvin" : GagHost.Calvin.Balloon.Text = CalvinRules.Bracket : GagHost.Calvin.Present(Me)
+            Case "balloon", "balloons" : GagHost.Balloons.Enqueue("You have unused features on your toolbar. Click here to hide them.")
             Case "activation" : Execute("Activate")
             Case "sp2" : Execute("Install Service Pack 2")
             Case "splash"
