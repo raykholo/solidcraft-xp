@@ -162,7 +162,25 @@ Public Class RemoteControl
         Try
             ' Reply before opening a modal dialog so the next command can close it.
             Dim answer As String = "ok"
-            If line = "look" Then
+            If line.StartsWith("ink ") Or line.StartsWith("pad ") Then
+                If host.Tablet Is Nothing Then Throw New InvalidOperationException("Start with /TABLET.")
+                Dim stroke() As Double = SolidCraft.Core.Tablet.DigitRecognizer.Parse(line.Substring(4))
+                If line.StartsWith("ink ") Then
+                    Reply("ok") : replied = True
+                    host.Tablet.Recognize(stroke, host.TryPart())
+                    Return
+                Else
+                    Dim panel As InputPanel = host.Tablet.Pad
+                    Dim window As Form = Form.ActiveForm
+                    If Not window Is Nothing Then
+                        Dim control As Control
+                        For Each control In window.Controls
+                            If TypeOf control Is InputPanel Then panel = CType(control, InputPanel)
+                        Next
+                    End If
+                    answer = panel.WriteDigit(stroke)
+                End If
+            ElseIf line = "look" Then
                 answer = NativeWindows("") & Describe(host)
                 If Not Form.ActiveForm Is Nothing AndAlso Not Form.ActiveForm Is host Then answer = Describe(Form.ActiveForm) & vbLf & answer
             ElseIf line = "crashinfo" Then

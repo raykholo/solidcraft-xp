@@ -9,7 +9,12 @@ Public Module Program
         AddHandler Application.ThreadException, AddressOf ThreadFailed
         AddHandler AppDomain.CurrentDomain.UnhandledException, AddressOf DomainFailed
         Try
+            Dim arg As String
+            For Each arg In Environment.GetCommandLineArgs()
+                If arg.ToUpperInvariant() = "/TABLET" Then TabletEdition.Enabled = True
+            Next
             MainShell = New MainWindow()
+            If TabletEdition.Enabled Then MainShell.Tablet = New TabletEdition(MainShell)
             Application.Run(MainShell)
         Catch ex As Exception
             ReportException(ex)

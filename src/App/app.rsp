@@ -25,3 +25,6 @@ src\App\Gags\Integration.vb
 src\App\Gags\LayeredCalvin.vb
 src\App\Gags\Theatre.vb
 /resource:src\App\Gags\Help.xml,Help.xml
+
+src\App\Tablet\TabletEdition.vb
+src\App\Tablet\InputPanel.vb

@@ -122,3 +122,17 @@ Release publication requires owner review; a tag prepares a candidate.
 MIT. See LICENSE and NOTICE. SolidCraft 2000 and 98 code is ported with the
 same licence. Setup is compiled with Inno Setup, which is distributed under
 its own licence and is not part of this repository.
+
+## Editions
+
+`/TABLET` adds Sketch > Ink and a docked Input Panel. Ink faces the XY
+sketch plane; draw a closed rectangle or circle to create an ordinary sketch
+marked `ink`. Other strokes offer a rectangle, No, or a slow handwriting lesson.
+The lesson remembers nothing.
+
+Dimension dialogs include their own writing pad. Select a dimension, then write
+one digit at a time; the recognised digit replaces the selection or appends at
+the caret. Keyboard input still supplies signs and decimal points. Templates
+are our own pen paths, regenerated with `python3 tools/mkdigits.py`. Remote
+`ink x,y;x,y;...` and `pad x,y;x,y;...` use the same recognisers. Run the
+Windows smoke driver with `--tablet` to exercise both.

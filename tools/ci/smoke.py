@@ -51,13 +51,14 @@ def main():
     parser.add_argument('exe',type=Path)
     parser.add_argument('out',type=Path,nargs='?',default=Path('shots'))
     parser.add_argument('--full', action='store_true', help='Include lane D gag acceptance checks')
+    parser.add_argument('--tablet', action='store_true', help='Exercise Tablet ink and dimension pad')
     args = parser.parse_args()
     from PIL import ImageGrab, Image
     args.out.mkdir(parents=True,exist_ok=True)
     root = Path(__file__).resolve().parents[2]
     exe = args.exe.resolve()
     with (args.out/'remote.log').open('w',encoding='utf-8') as log:
-        p = subprocess.Popen([str(exe),'/REMOTE','/FAST','/GAGS:ALL'])
+        p = subprocess.Popen([str(exe),'/REMOTE','/FAST','/GAGS:ALL'] + (['/TABLET'] if args.tablet else []))
         r = None
         try:
             r = Remote(log)
@@ -123,6 +124,29 @@ def main():
             dismiss_startup()
             contains(say('look'), 'SolidCraft XP')
             shot('splash')
+            if args.tablet:
+                import sys
+                sys.path.insert(0, str(root/'tools'))
+                from mkdigits import DIGITS
+                menu('File > New')
+                say('ink 0,0;10,0;20,0;20,10;20,20;10,20;0,20;0,10;0,0')
+                contains(say('features'), 'Ink')
+                menu('Sketch > Rectangle')
+                say('click P1')
+                for digit, points in enumerate(DIGITS):
+                    say('click P1')
+                    assert say('pad '+';'.join(f'{x*5+10},{y*5+10}' for x,y in points)) == str(digit)
+                    contains(say('look'), 'Field P1: '+str(digit))
+                click('Cancel')
+                before = say('features')
+                say('ink 0,0;20,0;1,19;17,4;3,16')
+                contains(say('look'), 'Did you mean: Rectangle?')
+                click('No')
+                assert say('features') == before
+                say('ink 0,0;20,0;1,19;17,4;3,16')
+                click('Yes')
+                assert say('features') != before
+                shot('tablet')
             # Expected fixture syntax: filename (spaces allowed), whitespace, volume.
             entries = []
             for line in (root/'tests/fixtures/volumes.txt').read_text().splitlines():
