@@ -141,12 +141,25 @@ def main():
             say('view close')
             if not args.full:
                 return
-            say('key ctrl+n'); say('key r'); say('key enter')
-            contains(say('calvin'),'bracket'); shot('calvin-bracket')
+            menu('File > New')
+            menu('Sketch > Rectangle')
+            click('OK')
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline:
+                state = say('calvin')
+                if 'bracket' in state.lower():
+                    break
+                time.sleep(.1)
+            contains(say('features'), '1 Rectangle')
+            contains(state,'bracket'); shot('calvin-bracket')
             click('Get help with designing the bracket')
-            for value in ('40','30','3','5'):
-                say('type '+value); say('key enter')
-            contains(say('features'),'Hole')
+            # Use a valid hole smaller than the bracket thickness.
+            for value in ('40','30','4','2'):
+                say('type '+value); click('Next >')
+            features = say('features')
+            contains(features,'Hole')
+            kinds = [int(line.split()[0]) for line in features.splitlines() if line.strip()]
+            assert kinds.count(3) == 2 and kinds.count(5) == 2, features
             gag('balloons'); contains(say('balloon'),'unused')
             before=say('look'); click('balloon'); hidden=say('look')
             assert before != hidden, 'Toolbar did not hide buttons'
@@ -188,7 +201,9 @@ def main():
             report = say('look')
             match = re.search(r'(\d+) open edges', report)
             assert match and int(match[1]) > 0, report
-            say('key ctrl+n'); say('key r'); say('key enter')
+            menu('File > New')
+            menu('Sketch > Rectangle')
+            click('OK')
             say('rename Dear Calvin')
             contains(say('calvin'),'letter')
             for _ in range(3): say('key ctrl+z')

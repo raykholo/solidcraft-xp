@@ -19,6 +19,7 @@ Public Class GagDialog
   BackButton.Text = "< Back" : BackButton.SetBounds(240, 290, 80, 28)
   CancelAction.Text = "Cancel" : CancelAction.SetBounds(420, 290, 80, 28)
   Controls.Add(Body) : Controls.Add(NextButton) : Controls.Add(BackButton) : Controls.Add(CancelAction)
+  AcceptButton = NextButton : CancelButton = CancelAction
   AddHandler CancelAction.Click, AddressOf CancelClick
  End Sub
  Private Sub CancelClick(ByVal sender As Object, ByVal e As EventArgs)

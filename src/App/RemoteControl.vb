@@ -140,7 +140,8 @@ Public Class RemoteControl
                 Dim button As String = line
                 If line = "click OK" Then button = "ok"
                 If AnswerDialog(button) Then Reply("ok") : Return
-                If line <> "yes" Then Reply("ok") : Return
+                If line = "ok" Then line = "click OK"
+                If line = "no" Then line = "click No"
             End If
             Dim request As New Request() : request.Line = line
             host.BeginInvoke(New LineHandler(AddressOf Dispatch), New Object() {request})
@@ -259,6 +260,14 @@ Public Class RemoteControl
                     MouseClick(verb)
                 Else
                     Dim found As Boolean = ClickNamed(Form.ActiveForm, target)
+                    If Not found Then
+                        Dim window As Form
+                        For Each window In Application.OpenForms
+                            If window.Visible AndAlso ClickNamed(window, target) Then
+                                found = True : Exit For
+                            End If
+                        Next
+                    End If
                     If found And verb = "doubleclick" And Not host.TryPart() Is Nothing Then host.TryPart().EditFeature(Me, EventArgs.Empty)
                     If Not found Then
                         NativeWindows(target)
@@ -338,7 +347,9 @@ Public Class RemoteControl
     End Function
     Private Function ClickNamed(ByVal c As Control, ByVal name As String) As Boolean
         If c Is Nothing Then Return False
-        If String.Compare(c.Text.Replace("&", ""), name, True) = 0 And TypeOf c Is Button Then
+        Dim caption As String = c.Text.Replace("&", "").Trim()
+        If caption.StartsWith("• ") Then caption = caption.Substring(2)
+        If String.Compare(caption, name, True) = 0 And TypeOf c Is Button Then
             CType(c, Button).PerformClick() : Return True
         End If
         If TypeOf c Is TreeView Then

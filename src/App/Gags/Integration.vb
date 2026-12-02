@@ -42,13 +42,17 @@ Public Class BracketWizard
   MyBase.OnPaint(e)
   e.Graphics.FillPolygon(Brushes.LightYellow, New Point() {New Point(40, 135), New Point(65, 165), New Point(90, 135)})
  End Sub
+ Protected Overrides Sub OnShown(ByVal e As EventArgs)
+  MyBase.OnShown(e) : ShowStep()
+ End Sub
  Private Sub PreviousStep(ByVal sender As Object, ByVal e As EventArgs)
   If stepIndex > 0 Then inputs(stepIndex).Hide() : stepIndex -= 1 : ShowStep()
  End Sub
  Private Sub ShowStep()
   Dim prompts() As String = {"base width", "upright height", "thickness", "hole diameter"}
   Body.Text = "Step " & (stepIndex + 1) & ": Choose the " & prompts(stepIndex) & "."
-  inputs(stepIndex).Show() : BackButton.Enabled = stepIndex > 0
+  inputs(stepIndex).Show() : ActiveControl = inputs(stepIndex) : inputs(stepIndex).SelectAll()
+  BackButton.Enabled = stepIndex > 0
  End Sub
  Private Sub Build(ByVal sender As Object, ByVal e As EventArgs)
   If stepIndex < 3 Then inputs(stepIndex).Hide() : stepIndex += 1 : ShowStep() : Return
