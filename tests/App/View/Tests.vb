@@ -6,6 +6,14 @@ Public Class ViewTests
         count += 1
         If Not ok Then Throw New Exception("Check " & count & " failed")
     End Sub
+    <Test()> Public Sub FrontFaceUsesModelIds()
+        Dim vertices() As Double = New Double() {-1, -1, -1, 1, -1, -1, 0, 1, -1, -1, -1, 1, 1, -1, 1, 0, 1, 1}
+        Dim triangles() As Integer = New Integer() {0, 1, 2, 3, 4, 5}
+        Check(ViewMath.FrontFace(vertices, triangles, New Integer() {42, 73}) = 73)
+        Check(ViewMath.FrontFace(vertices, New Integer() {3, 4, 5, 0, 1, 2}, New Integer() {73, 42}) = 73)
+        Check(ViewMath.FrontFace(vertices, triangles, New Integer() {}) = 1)
+        Check(ViewMath.FrontFace(vertices, New Integer() {2, 1, 0}, New Integer() {42}) = -1)
+    End Sub
     <Test()> Public Sub FeatureEdges()
         Dim v() As Double = New Double() {0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1, 0}
         Dim t() As Integer = New Integer() {0, 1, 2, 1, 0, 3}

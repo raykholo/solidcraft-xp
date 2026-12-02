@@ -114,10 +114,15 @@ def main():
                 assert 'error' not in say('features').lower()
                 shot(Path(name).stem)
             say('view size 800 600'); say('view cube'); say('key 1'); say('view fit')
+            info = say('view info')
+            assert info == '800 600 OpenGL', 'Expected a real 800x600 GL drawable: '+info+'\n'+say('gl')
+            front_face = int(say('view frontface'))
+            assert front_face >= 0, 'Cube model has no front-facing plane'
             say('view background None')
             for mode in range(4):
                 say('view mode '+str(mode))
-                assert say('view pick 400 300') == '10'
+                picked = int(say('view pick 400 300'))
+                assert picked == front_face, (mode, picked, front_face, say('view info'), say('gl'))
                 assert say('view pick 0 0') == '-1'
                 say('view snapshot '+str((args.out/('mode-'+str(mode)+'.png')).resolve()))
             say('view mode 1')
@@ -132,6 +137,8 @@ def main():
                 count=sum(lo <= colorsys.rgb_to_hsv(*(v/255 for v in pixel))[0] <= hi
                           and colorsys.rgb_to_hsv(*(v/255 for v in pixel))[1] > .25 for pixel in pixels)
                 assert count/len(pixels) > .30, 'Meadow hue coverage'
+            assert (w, h) == (800, 600), (w, h)
+            say('view close')
             if not args.full:
                 return
             say('key ctrl+n'); say('key r'); say('key enter')

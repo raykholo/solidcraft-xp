@@ -11,6 +11,21 @@ Public Enum ShadingMode
 End Enum
 
 Public Class ViewMath
+    ' Identify the front-facing plane from model geometry, independently of GL picking.
+    Public Shared Function FrontFace(ByVal vertices() As Double, ByVal triangles() As Integer, ByVal ids() As Integer) As Integer
+        Dim best As Double = Double.MinValue, result As Integer = -1, i As Integer
+        For i = 0 To triangles.Length \ 3 - 1
+            Dim normal() As Double = Facet(vertices, triangles, i)
+            If normal(2) > 0.999999 Then
+                Dim z As Double = (vertices(triangles(i * 3) * 3 + 2) + vertices(triangles(i * 3 + 1) * 3 + 2) + vertices(triangles(i * 3 + 2) * 3 + 2)) / 3
+                If z > best Then
+                    best = z : result = i
+                    If i < ids.Length Then result = ids(i)
+                End If
+            End If
+        Next
+        Return result
+    End Function
     Public Shared Function Unit(ByVal a() As Double) As Double()
         Dim n As Double = Math.Sqrt(a(0) * a(0) + a(1) * a(1) + a(2) * a(2))
         If n < 0.000000000001 Then Return New Double() {0, 0, 1}

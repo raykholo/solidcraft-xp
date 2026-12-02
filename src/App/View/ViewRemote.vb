@@ -25,7 +25,13 @@ Public Class ViewRemote
             Case "fit"
                 target.Fit()
             Case "size"
-                target.Size = New Size(Integer.Parse(w(1)), Integer.Parse(w(2))) : target.Fit()
+                target.PreviewSize(Integer.Parse(w(1)), Integer.Parse(w(2)))
+            Case "info"
+                Return target.ViewInfo()
+            Case "frontface"
+                Return target.FrontFace().ToString()
+            Case "close"
+                target.EndPreview()
             Case "pick"
                 Return target.Pick(Integer.Parse(w(1)), Integer.Parse(w(2))).ToString()
             Case "pixel", "snapshot"

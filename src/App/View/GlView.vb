@@ -85,6 +85,52 @@ Public Class GlView
         End If
         MyBase.OnHandleDestroyed(e)
     End Sub
+    Private preview As Form
+    Private originalParent As Control
+    Private originalDock As DockStyle
+    Private originalBounds As Rectangle
+    ' An MDI client cannot promise an 800x600 drawable inside a 1024x768 shell.
+    ' Temporarily host the same GL control in a visible, client-sized preview.
+    Public Sub PreviewSize(ByVal width As Integer, ByVal height As Integer)
+        If width < 1 Or height < 1 Then Throw New ArgumentException("View dimensions must be positive")
+        If preview Is Nothing Then
+            originalParent = Parent : originalDock = Dock : originalBounds = Bounds
+            Dim main As Form = FindForm()
+            While Not main.MdiParent Is Nothing
+                main = main.MdiParent
+            End While
+            preview = New Form()
+            preview.Text = "SolidCraft XP - View preview"
+            preview.ShowInTaskbar = False : preview.StartPosition = FormStartPosition.CenterScreen
+            preview.FormBorderStyle = FormBorderStyle.FixedToolWindow
+            AddHandler preview.FormClosing, AddressOf ClosePreview
+            preview.ClientSize = New Size(width, height)
+            preview.Controls.Add(Me) : Dock = DockStyle.Fill
+            preview.Show(main)
+        Else
+            preview.ClientSize = New Size(width, height)
+        End If
+        preview.BringToFront() : Focus() : Fit()
+    End Sub
+    Private Sub ClosePreview(ByVal sender As Object, ByVal e As FormClosingEventArgs)
+        RestorePreview()
+    End Sub
+    Private Sub RestorePreview()
+        If originalParent Is Nothing OrElse originalParent.IsDisposed Then Return
+        originalParent.Controls.Add(Me) : Dock = originalDock : Bounds = originalBounds
+        originalParent = Nothing : preview = Nothing : Fit()
+    End Sub
+    Public Sub EndPreview()
+        If Not preview Is Nothing Then preview.Close()
+    End Sub
+    Public Function ViewInfo() As String
+        Dim backend As String = "OpenGL"
+        If rc = IntPtr.Zero Then backend = "GDI fallback"
+        Return Width.ToString() & " " & Height.ToString() & " " & backend
+    End Function
+    Public Function FrontFace() As Integer
+        Return ViewMath.FrontFace(mesh.Vertices, mesh.Triangles, mesh.FaceIds)
+    End Function
     Public Sub SetMesh(ByVal value As Mesh) Implements IPartView.SetMesh
         If value Is Nothing Then value = New Mesh()
         mesh = value
