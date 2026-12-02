@@ -545,7 +545,7 @@ Public Class MainWindow
         Select Case name.ToLowerInvariant()
             Case "crash" : GagHost.ShowCrash(Nothing)
             Case "calvin" : GagHost.Calvin.Balloon.Text = CalvinRules.Bracket : GagHost.Calvin.Present(Me)
-            Case "balloon", "balloons" : GagHost.Balloons.Enqueue("You have unused features on your toolbar. Click here to hide them.")
+            Case "balloon", "balloons" : GagHost.ForceBalloon("You have unused features on your toolbar. Click here to hide them.")
             Case "activation" : Execute("Activate")
             Case "sp2" : Execute("Install Service Pack 2")
             Case "splash"

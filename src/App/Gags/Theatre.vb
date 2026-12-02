@@ -230,6 +230,9 @@ Public Class BalloonHost
    brush.Dispose()
   End If
  End Sub
+ Public Sub ShowNow(ByVal text As String, ByVal seconds As Double)
+  queue.ShowNow(text, seconds) : label.Text = queue.Current : popup.Show()
+ End Sub
  Public Sub Enqueue(ByVal text As String)
   queue.Add(text)
  End Sub

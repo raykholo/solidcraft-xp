@@ -84,14 +84,19 @@ Public Class GagController
  Private nextSignIn As Double = 480
  Public StartupComplete As Boolean
  Private Declare Function IsWindowEnabled Lib "user32.dll" (ByVal h As IntPtr) As Boolean
- Public Function CanFire() As Boolean
-  If Not StartupComplete OrElse Not owner.Visible OrElse Rebuilding Then Return False
-  If Not IsWindowEnabled(owner.Handle) Then Return False
+ Public Function BlockingReason() As String
+  If Not StartupComplete Then Return "startup"
+  If Not owner.Visible Then Return "main window hidden"
+  If Rebuilding Then Return "rebuild"
+  If Not IsWindowEnabled(owner.Handle) Then Return "native or modal dialog"
   Dim window As Form
   For Each window In Application.OpenForms
-   If window.Visible AndAlso (window.Modal Or TypeOf window Is GagDialog Or TypeOf window Is SplashWindow) Then Return False
+   If window.Visible AndAlso (window.Modal Or TypeOf window Is GagDialog Or TypeOf window Is SplashWindow) Then Return window.GetType().Name & ": " & window.Text
   Next
-  Return True
+  Return ""
+ End Function
+ Public Function CanFire() As Boolean
+  Return BlockingReason() = ""
  End Function
  Public Modal As Boolean
  Public Rebuilding As Boolean
@@ -178,6 +183,10 @@ Public Class GagController
    Dim update As New UpdateDialog(Security) : update.Show(owner)
   End If
   If Balloons.LastClicked.StartsWith("You have unused") Then RaiseEvent HideUnusedToolbar(Me, EventArgs.Empty)
+ End Sub
+ Public Sub ForceBalloon(ByVal text As String)
+  If Not CanFire() Then Throw New InvalidOperationException("Action refused: " & BlockingReason())
+  Balloons.ShowNow(text, (DateTime.Now - started).TotalSeconds)
  End Sub
  Public Sub ShowCrash(ByVal failure As Exception)
   If failure Is Nothing AndAlso Not CanFire() Then Throw New InvalidOperationException("Gag refused while startup, a dialog or a rebuild is active.")

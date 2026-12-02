@@ -165,6 +165,9 @@ Public Class RemoteControl
             If line = "look" Then
                 answer = NativeWindows("") & Describe(host)
                 If Not Form.ActiveForm Is Nothing AndAlso Not Form.ActiveForm Is host Then answer = Describe(Form.ActiveForm) & vbLf & answer
+            ElseIf line = "gagstatus" Then
+                answer = host.GagHost.BlockingReason()
+                If answer = "" Then answer = "ready"
             ElseIf line = "balloon" Then
                 answer = host.GagHost.Balloons.CurrentText
             ElseIf line = "calvin" Then
@@ -220,7 +223,7 @@ Public Class RemoteControl
                 If Array.IndexOf(New String() {"crash", "calvin", "balloon", "balloons", "activation", "sp2", "splash", "security", "messenger", "cd", "help", "tour", "recover", "autorecover", "information", "infobar"}, name) < 0 Then Throw New ArgumentException("Unknown gag: " & name)
             End If
             If line.StartsWith("gag ") Or line.StartsWith("menu ") Then
-                If Not host.GagHost.CanFire() Then Throw New InvalidOperationException("Action refused while startup, a dialog or a rebuild is active.")
+                If Not host.GagHost.CanFire() Then Throw New InvalidOperationException("Action refused: " & host.GagHost.BlockingReason())
             End If
             Reply(answer) : replied = True
             If line = "crash real" Then
@@ -337,7 +340,7 @@ Public Class RemoteControl
         If TypeOf c Is ToolBar Then
             Dim button As ToolBarButton
             For Each button In CType(c, ToolBar).Buttons
-                text &= "Toolbar: " & button.ToolTipText & vbLf
+                If button.Visible Then text &= "Toolbar: " & button.ToolTipText & vbLf
             Next
         End If
         For Each child In c.Controls

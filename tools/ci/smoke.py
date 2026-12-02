@@ -65,9 +65,30 @@ def main():
             def shot(name):
                 ImageGrab.grab().save(args.out/(name+'.png'))
                 say('shot '+str((args.out/(name+'-app.png')).resolve()))
-            def menu(path): say('menu '+path)
+            def action(command):
+                # /FAST keeps the scheduled crash enabled throughout the run.
+                # Dismiss that unrelated dialog as a user would, checking that
+                # it leaves the document intact, before attempting another gag.
+                deadline = time.monotonic() + 15
+                while time.monotonic() < deadline:
+                    status = say('gagstatus')
+                    if status.startswith('CrashDialog:'):
+                        before = say('features')
+                        click("Don't Send")
+                        assert say('features') == before, 'Scheduled crash changed part'
+                        continue
+                    if status == 'ready':
+                        try:
+                            return say(command)
+                        except AssertionError as error:
+                            if 'error: Action refused:' not in str(error):
+                                raise
+                            # A scheduled dialog can arrive between status and action.
+                    time.sleep(.1)
+                raise AssertionError('Action blocked: '+command+'\n'+say('gagstatus')+'\n'+say('look'))
+            def menu(path): action('menu '+path)
             def click(label): say('click '+label)
-            def gag(name): say('gag '+name)
+            def gag(name): action('gag '+name)
             def dismiss_startup():
                 deadline = time.monotonic() + 30
                 while time.monotonic() < deadline:

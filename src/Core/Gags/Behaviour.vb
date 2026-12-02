@@ -80,6 +80,10 @@ Public Class BalloonQueue
    untilTime = seconds + 10
   End If
  End Sub
+ Public Sub ShowNow(ByVal text As String, ByVal seconds As Double)
+  If Current <> "" Then pending.Enqueue(Current)
+  Current = text : untilTime = seconds + 10
+ End Sub
  Public Function Click() As String
   Dim result As String = Current
   Current = ""
