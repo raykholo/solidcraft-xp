@@ -4,14 +4,20 @@ Imports System.Drawing
 Imports System.Windows.Forms
 Imports System.Collections
 Imports System.Xml
+Imports SolidCraft.Core
+Imports SolidCraft.AppGags
 Public Class MainWindow
     Inherits SkinForm
     Implements IMessageFilter
+    Public GagHost As GagController
+    Public ProductKey As String = ProductKeys.Sticker
+    Private activation As New ActivationClock(DateTime.Today)
     Private menus As New MainMenu()
     Private commandBar As New Panel()
     Public Shared IdleMinutes As Integer = 5
     Public Recent As New ArrayList()
     Public Usage As New Hashtable()
+    Private sessionUsage As New Hashtable()
     Private bar As New Panel()
     Private clock As New Label()
     Private tasks As New GradientPanel()
@@ -30,24 +36,39 @@ Public Class MainWindow
     Public Sub New()
         Text = "SolidCraft XP Professional" : Width = 1024 : Height = 768 : IsMdiContainer = True
         ReadSettings() : ApplyTheme()
+        Dim context As New ContextMenu()
+        context.MenuItems.Add(New MenuItem("Show all buttons", AddressOf ShowTools))
+        tools.ContextMenu = context
+        GagHost = New GagController(Me, bar, Environment.GetCommandLineArgs(), activation)
+        Recent.Clear() : Usage.Clear() : ReadSettings()
+        If System.IO.File.Exists(Path.Combine(settingsPath, "activation.xml")) Then activation.Load(Path.Combine(settingsPath, "activation.xml"))
+        If Not System.IO.File.Exists(Path.Combine(settingsPath, "activation.xml")) Then activation.FirstRun = GagHost.Scheduler.Today
+        AddHandler GagHost.SaveAutoRecover, AddressOf RecoverPart
+        AddHandler GagHost.PersistSettings, AddressOf PersistGags
+        AddHandler GagHost.BracketCreated, AddressOf AddBracket
+        AddHandler GagHost.HideUnusedToolbar, AddressOf HideTools
         commandBar.Dock = DockStyle.Top : commandBar.Height = 26
         Dim menuX As Integer = 0
         Dim group As String
-        For Each group In New String() {"File", "Sketch", "Features", "View", "Help"}
+        For Each group In New String() {"File", "Edit", "Sketch", "Features", "View", "Help"}
             Dim parent As New PaintedMenu(group, Nothing)
             menus.MenuItems.Add(parent)
             Dim entries As String = ""
             Select Case group
-                Case "File" : entries = "New|Open|Save|Save As|Exit"
+                Case "File" : entries = "New|Open|Save|Save As|Send To|Write these files to CD|Exit"
+                Case "Edit" : entries = "Undo|Rename"
                 Case "Sketch" : entries = "Rectangle|Circle"
-                Case "Features" : entries = "Extrude|Revolve|Hole|Fillet|Chamfer"
+                Case "Features" : entries = "Extrude|Revolve|Hole|Fillet|Chamfer|Shell|Loft"
                 Case "View" : entries = "Wireframe|Flat|Smooth|Shaded with Edges|Display Properties|Large icons|Show text labels"
-                Case "Help" : entries = "About"
+                Case "Help" : entries = "About|Installed Updates|Help and Support|Tour|Activate|Install Service Pack 2|Security Center|Messenger"
             End Select
             Dim entry As String
             For Each entry In entries.Split("|"c)
                 Dim item As New PaintedMenu(entry, AddressOf MenuCommand)
-                If group = "Features" And Not Usage.ContainsKey(entry) Then item.Visible = False
+                If group = "Features" And Not Usage.ContainsKey(entry) And entry <> "Shell" And entry <> "Loft" Then item.Visible = False
+                If entry = "About" Then item.MenuItems.Add(New PaintedMenu("Installed Updates", AddressOf MenuCommand))
+                If entry = "Send To" Then item.MenuItems.Add(New PaintedMenu("CD Drive", AddressOf MenuCommand))
+                If entry = "Shell" Or entry = "Loft" Then item.Greyed = ProductKeys.Edition(ProductKey) = "Home Edition"
                 parent.MenuItems.Add(item)
             Next
             If group = "Features" Then parent.MenuItems.Add(New PaintedMenu(">>", AddressOf ExpandMenu))
@@ -101,14 +122,35 @@ Public Class MainWindow
         Dim arg As String
         For Each arg In Environment.GetCommandLineArgs()
             If arg.ToUpperInvariant() = "/REMOTE" Then remote = New RemoteControl(Me)
-            If File.Exists(arg) And (Path.GetExtension(arg).ToLowerInvariant() = ".scxp" Or Path.GetExtension(arg).ToLowerInvariant() = ".sc2" Or Path.GetExtension(arg).ToLowerInvariant() = ".sc98") Then pendingFiles.Add(arg)
+            If System.IO.File.Exists(arg) And (Path.GetExtension(arg).ToLowerInvariant() = ".scxp" Or Path.GetExtension(arg).ToLowerInvariant() = ".sc2" Or Path.GetExtension(arg).ToLowerInvariant() = ".sc98") Then pendingFiles.Add(arg)
         Next
     End Sub
     Private pendingFiles As New ArrayList()
     Private Sub WindowShown(ByVal sender As Object, ByVal e As EventArgs)
+        Text = "SolidCraft XP " & ProductKeys.Edition(ProductKey)
+        Dim splash As New SplashWindow(ProductKeys.Edition(ProductKey))
+        If GagHost.Scheduler.Allows("SPLASH") Then splash.Show(Me)
+        Directory.CreateDirectory(settingsPath)
+        If Not System.IO.File.Exists(Path.Combine(settingsPath, "disk-checked")) And GagHost.Scheduler.Allows("SPLASH") Then
+            MessageBox.Show(Me, StartupCheck.DiskMessage(Application.StartupPath))
+            System.IO.File.WriteAllText(Path.Combine(settingsPath, "disk-checked"), "checked")
+        End If
+        If Not activation.Activated And activation.DaysLeft(GagHost.Scheduler.Today) = 0 Then
+            If MessageBox.Show(Me, "This copy of SolidCraft XP must be activated before you can continue. Do you want to activate now?", "Activation", MessageBoxButtons.YesNo) = DialogResult.Yes Then Execute("Activate")
+            Text &= " (Not activated)"
+        End If
+        Dim recovery As String = Path.Combine(settingsPath, "AutoRecover")
+        If Directory.Exists(recovery) Then
+            Dim recovered As String
+            For Each recovered In Directory.GetFiles(recovery, "*.scxp")
+                If MessageBox.Show(Me, "Recover " & System.IO.Path.GetFileName(recovered) & "?", "AutoRecover", MessageBoxButtons.YesNo) = DialogResult.Yes Then OpenPart(recovered)
+            Next
+        End If
+        If Not activation.Activated And GagHost.Scheduler.Allows("ACTIVATION") Then GagHost.Balloons.Enqueue(activation.DaysLeft(GagHost.Scheduler.Today) & " days left for activation. Click this message to activate SolidCraft XP now.")
         Dim area As Rectangle = Screen.FromControl(Me).WorkingArea
         Size = New Size(Math.Min(Width, area.Width), Math.Min(Height, area.Height))
         Location = New Point(Math.Max(area.Left, Math.Min(Left, area.Right - Width)), Math.Max(area.Top, Math.Min(Top, area.Bottom - Height)))
+        If Array.IndexOf(Environment.GetCommandLineArgs(), "/TOUR") >= 0 Then Execute("Tour")
         Dim file As String
         For Each file In pendingFiles
             OpenPart(file)
@@ -172,6 +214,7 @@ Public Class MainWindow
         Dim i As Integer
         For i = 0 To entries.Length - 1
             Dim link As New LinkLabel() : link.Text = entries(i) : link.Tag = entries(i)
+            If (entries(i) = "Shell this part" Or entries(i) = "Loft between sketches") And ProductKeys.Edition(ProductKey) = "Home Edition" Then link.LinkColor = Color.Gray
             link.SetBounds(12, 30 + i * 27, 180, 25)
             AddHandler link.Click, AddressOf LinkCommand : group.Controls.Add(link)
         Next
@@ -229,6 +272,9 @@ Public Class MainWindow
         Dim text As String = CType(sender, Control).Text
         Select Case text
             Case "Extrude this sketch" : Execute("Extrude")
+            Case "Shell this part" : Execute("Shell")
+            Case "Loft between sketches" : Execute("Loft")
+            Case "Burn part to CD" : Execute("CD Drive")
             Case "Make a fillet" : Execute("Fillet")
             Case "My Parts", "My Received Files"
                 Dim dir As String = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "SolidCraft XP/" & text)
@@ -254,6 +300,7 @@ Public Class MainWindow
     Public Sub Execute(ByVal command As String)
         If Not Usage.ContainsKey(command) Then Usage(command) = 0
         Usage(command) = CInt(Usage(command)) + 1
+        sessionUsage(command) = True
         Dim p As PartWindow = TryPart()
         Select Case command
             Case "New"
@@ -263,6 +310,18 @@ Public Class MainWindow
                 If d.ShowDialog(Me) = DialogResult.OK Then OpenPart(d.FileName)
             Case "Save", "Save As"
                 If Not p Is Nothing Then p.SavePart(command = "Save As")
+            Case "Undo"
+                If Not p Is Nothing Then p.UndoFeature()
+                GagHost.TriggerCalvin("undo", "", False)
+            Case "Rename"
+                If p Is Nothing OrElse p.Tree.SelectedNode Is Nothing Then Return
+                Dim rename As New RenameDialog(CType(p.Tree.SelectedNode.Tag, Feature).Name)
+                If rename.ShowDialog(Me) = DialogResult.OK Then
+                    p.Remember()
+                    CType(p.Tree.SelectedNode.Tag, Feature).Name = rename.Value
+                    p.Dirty = True : p.RefreshPart()
+                    GagHost.TriggerCalvin("rename", rename.Value, False)
+                End If
             Case "Exit" : Close()
             Case "Wireframe", "Flat", "Smooth", "Shaded with Edges"
                 p = TryPart()
@@ -286,12 +345,34 @@ Public Class MainWindow
                         b.Text = ""
                     End If
                 Next
-            Case "About" : MessageBox.Show(Me, "SolidCraft XP — eXtra Parts. A parody, made by the authors of SolidCraft 2000.")
+            Case "Help and Support" : Gags.ShowHelp(Me)
+            Case "Tour" : Gags.ShowTour(Me)
+            Case "Messenger" : Gags.ShowMessenger(Me)
+            Case "Installed Updates" : Gags.ShowInstalledUpdates(Me, GagHost.Security)
+            Case "Activate" : Gags.ShowActivation(Me, activation, ProductKey)
+            Case "Install Service Pack 2"
+                Dim wizard As New ServicePackWizard(GagHost.Security, GagHost.Scheduler.Fast) : wizard.Show(Me)
+            Case "Security Center"
+                Dim center As New SecurityCenter(GagHost.Security)
+                AddHandler center.ScanRequested, AddressOf ScanPart
+                center.Show(Me)
+            Case "Add or Remove Programs"
+                If MessageBox.Show(Me, "Remove Service Pack 2?", "Add or Remove Programs", MessageBoxButtons.YesNo) = DialogResult.Yes Then
+                    GagHost.Security.ServicePack2 = False : GagHost.Security.InstalledUpdates.Clear() : WriteSettings()
+                End If
+            Case "Write these files to CD"
+                Dim wizard As New CdWritingWizard(CdFolder()) : wizard.Show(Me)
+            Case "CD Drive" : SendToCd()
+            Case "About" : MessageBox.Show(Me, "SolidCraft XP — eXtra Parts. A parody, made by the authors of SolidCraft 2000." & vbCrLf & ".NET runtime " & Environment.Version.ToString())
             Case Else
                 If p Is Nothing Then Return
                 Dim names() As String = {"Rectangle", "Circle", "Extrude", "Revolve", "Hole", "Fillet", "Chamfer"}
                 Dim kind As Integer = Array.IndexOf(names, command) + 1
+                If command = "Shell" Then kind = 30
+                If command = "Loft" Then kind = 31
                 If kind > 0 Then
+                    If Not EditionAllows(kind) Then Return
+                    If Not GagHost.AllowFeature(kind) Then Return
                     Dim f As New Feature() : f.Kind = kind : f.Name = command & (p.Model.Count + 1)
                     If p.Tree.SelectedNode Is Nothing Then
                         f.Ref = p.Model.Count
@@ -303,7 +384,9 @@ Public Class MainWindow
                         If p.Model.Count >= 64 Then
                             MessageBox.Show(Me, "A part may have at most 64 features.") : Return
                         End If
+                        p.Remember()
                         p.Model.Features.Add(f) : p.Dirty = True : p.RefreshPart()
+                        GagHost.TriggerCalvin(command.ToLowerInvariant(), f.Name, kind = 1 And p.Model.Count = 1)
                     End If
                 End If
         End Select
@@ -373,7 +456,7 @@ Public Class MainWindow
         popup.StartPosition = FormStartPosition.Manual : popup.Location = PointToScreen(New Point(4, Height - 395))
         popup.BackColor = Color.AliceBlue
         Dim user As New Label() : user.Text = Environment.UserName : user.Dock = DockStyle.Top : user.Height = 45 : user.BackColor = Accent() : user.ForeColor = Color.White : popup.Controls.Add(user)
-        Dim commands() As String = {"New", "Open", "Extrude", "Revolve", "Hole", "Fillet", "Chamfer", "Rectangle", "Display Properties", "My Parts", "Recently Opened", "Help", "Log Off", "Turn Off SolidCraft"}
+        Dim commands() As String = {"New", "Open", "Extrude", "Revolve", "Hole", "Fillet", "Chamfer", "Rectangle", "Display Properties", "My Parts", "Recently Opened", "Help and Support", "Security Center", "Add or Remove Programs", "Log Off", "Turn Off SolidCraft"}
         Dim a As Integer, bIndex As Integer
         For a = 2 To 7
             For bIndex = a + 1 To 7
@@ -452,9 +535,107 @@ Public Class MainWindow
             bar.BackColor = Accent() : WriteSettings()
         End If
     End Sub
+    Public Sub FireGag(ByVal name As String)
+        Select Case name.ToLowerInvariant()
+            Case "crash" : GagHost.ShowCrash(Nothing)
+            Case "calvin" : GagHost.Calvin.Balloon.Text = CalvinRules.Bracket : GagHost.Calvin.Show(Me)
+            Case "balloon", "balloons" : GagHost.Balloons.Enqueue("Your part has been saved.")
+            Case "activation" : Execute("Activate")
+            Case "sp2" : Execute("Install Service Pack 2")
+            Case "splash"
+                Dim splash As New SplashWindow(ProductKeys.Edition(ProductKey)) : splash.Show(Me)
+            Case "security" : Execute("Security Center")
+            Case "messenger" : Execute("Messenger")
+            Case "cd" : Execute("CD Drive")
+            Case "help" : Execute("Help and Support")
+            Case "tour" : Execute("Tour")
+            Case "recover", "autorecover" : RecoverPart(Me, EventArgs.Empty)
+            Case "information", "infobar"
+                Dim information As New InformationBar() : Controls.Add(information) : information.BringToFront()
+            Case Else : Throw New ArgumentException("Unknown gag: " & name)
+        End Select
+    End Sub
+    Public Function EditionAllows(ByVal kind As Integer) As Boolean
+        If (kind <> 30 And kind <> 31) Or ProductKeys.Edition(ProductKey) <> "Home Edition" Then Return True
+        Dim dialog As New UpgradeDialog()
+        If dialog.ShowDialog(Me) = DialogResult.OK Then ProductKey = dialog.ProductKey : WriteSettings()
+        dialog.Dispose()
+        Text = "SolidCraft XP " & ProductKeys.Edition(ProductKey)
+        Dim group As MenuItem, item As MenuItem
+        For Each group In menus.MenuItems
+            For Each item In group.MenuItems
+                If item.Text = "Shell" Or item.Text = "Loft" Then CType(item, PaintedMenu).Greyed = ProductKeys.Edition(ProductKey) = "Home Edition"
+            Next
+        Next
+        Return ProductKeys.Edition(ProductKey) = "Professional"
+    End Function
+    Private Sub PersistGags(ByVal sender As Object, ByVal e As EventArgs)
+        Text = "SolidCraft XP " & ProductKeys.Edition(ProductKey)
+        If GagHost.Security.ServicePack2 Then Text &= " Service Pack 2"
+        WriteSettings()
+    End Sub
+    Private Sub ShowTools(ByVal sender As Object, ByVal e As EventArgs)
+        Dim button As ToolBarButton
+        For Each button In tools.Buttons
+            button.Visible = True
+        Next
+    End Sub
+    Private Sub HideTools(ByVal sender As Object, ByVal e As EventArgs)
+        Dim button As ToolBarButton
+        For Each button In tools.Buttons
+            If Not sessionUsage.ContainsKey(CStr(button.Tag)) Then button.Visible = False
+        Next
+    End Sub
+    Public Sub RecoverPart(ByVal sender As Object, ByVal e As EventArgs)
+        Dim part As PartWindow = TryPart()
+        If part Is Nothing Then Return
+        Dim folder As String = Path.Combine(settingsPath, "AutoRecover")
+        Directory.CreateDirectory(folder)
+        PartFile.Save(part.Model, Path.Combine(folder, GagText.AutoRecoverName(part.Model.Title)))
+    End Sub
+    Private Sub AddBracket(ByVal recipe As ArrayList)
+        Dim part As PartWindow = TryPart()
+        If part Is Nothing Then Execute("New") : part = TryPart()
+        If part.Model.Count + recipe.Count > 64 Then Return
+        Dim feature As Feature
+        part.Remember()
+        Dim offset As Integer = part.Model.Count
+        For Each feature In recipe
+            If feature.Ref > 0 Then feature.Ref += offset
+            part.Model.Features.Add(feature)
+        Next
+        part.Dirty = True : part.RefreshPart()
+    End Sub
+    Private Sub ScanPart(ByVal sender As Object, ByVal e As EventArgs)
+        Dim part As PartWindow = TryPart()
+        If part Is Nothing Then Return
+        Dim openEdges As Integer = 0, insideOut As Integer = 0
+        openEdges = MeshCheck.OpenEdgeCount(part.Result.Mesh)
+        insideOut = MeshCheck.InsideOutFaceCount(part.Result.Mesh)
+        MessageBox.Show(Me, SecurityState.ScanReport(openEdges, insideOut, part.Result.Errors.Count))
+        GagHost.Security.VirusProtection = True
+    End Sub
+    Public Function CdFolder() As String
+        Dim folder As String = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "SolidCraft XP")
+        Return Path.Combine(folder, "Files Ready to Be Written to the CD")
+    End Function
+    Private Sub SendToCd()
+        Dim part As PartWindow = TryPart()
+        If part Is Nothing Then Return
+        Dim folder As String = CdFolder()
+        Directory.CreateDirectory(folder)
+        PartFile.Save(part.Model, Path.Combine(folder, "Part.scxp"))
+        StlWriter.Write(part.Result.Mesh, Path.Combine(folder, "Part.stl"), part.Model.Title)
+        GagHost.Balloons.Enqueue("You have files waiting to be written to the CD. To see the files now, click this balloon.")
+    End Sub
     Private Sub ReadSettings()
         Try
             Dim d As New XmlDocument() : d.Load(Path.Combine(settingsPath, "settings.xml"))
+            If d.DocumentElement.HasAttribute("productKey") Then
+                Dim savedKey As String = d.DocumentElement.GetAttribute("productKey")
+                If ProductKeys.Valid(savedKey) Then ProductKey = savedKey
+            End If
+            If Not GagHost Is Nothing AndAlso Not d.DocumentElement.SelectSingleNode("gags") Is Nothing Then GagSettings.Read(CType(d.DocumentElement.SelectSingleNode("gags"), XmlElement), GagHost.Security, GagHost.Rules)
             If d.DocumentElement.HasAttribute("idleMinutes") Then IdleMinutes = Math.Max(0, Integer.Parse(d.DocumentElement.GetAttribute("idleMinutes")))
             Theme = d.DocumentElement.GetAttribute("theme") : BackgroundChoice = d.DocumentElement.GetAttribute("background")
             MenuAnimation = d.DocumentElement.GetAttribute("menuAnimation") <> "false"
@@ -471,6 +652,16 @@ Public Class MainWindow
     Private Sub WriteSettings()
         Directory.CreateDirectory(settingsPath)
         Dim d As New XmlDocument() : Dim root As XmlElement = d.CreateElement("settings")
+        root.SetAttribute("productKey", ProductKey)
+        If Not GagHost Is Nothing Then
+            Dim text As New StringWriter()
+            Dim writer As New XmlTextWriter(text)
+            GagSettings.Write(writer, GagHost.Security, GagHost.Rules) : writer.Flush()
+            Dim fragment As XmlDocumentFragment = d.CreateDocumentFragment()
+            fragment.InnerXml = text.ToString() : root.AppendChild(fragment)
+            writer.Close()
+            activation.Save(Path.Combine(settingsPath, "activation.xml"))
+        End If
         root.SetAttribute("menuAnimation", MenuAnimation.ToString().ToLowerInvariant())
         root.SetAttribute("menuShadows", MenuShadows.ToString().ToLowerInvariant())
         root.SetAttribute("idleMinutes", CStr(IdleMinutes))
@@ -487,6 +678,7 @@ Public Class MainWindow
     End Sub
     Private Sub OnClosingSettings(ByVal sender As Object, ByVal e As FormClosingEventArgs)
         Application.RemoveMessageFilter(Me)
+        GagHost.Dispose()
         WriteSettings()
         If Not remote Is Nothing Then remote.StopListening()
     End Sub

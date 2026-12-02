@@ -3,6 +3,27 @@ Imports System.Drawing
 Imports System.Windows.Forms
 Public Class PartWindow
     Inherits SkinForm
+    Private history As New System.Collections.ArrayList()
+    Public Sub Remember()
+        Dim snapshot As New System.Collections.ArrayList()
+        Dim feature As Feature
+        For Each feature In Model.Features
+            Dim copy As New Feature()
+            Dim field As Reflection.FieldInfo
+            For Each field In GetType(Feature).GetFields()
+                field.SetValue(copy, field.GetValue(feature))
+            Next
+            snapshot.Add(copy)
+        Next
+        history.Add(snapshot)
+    End Sub
+    Public Sub UndoFeature()
+        If history.Count = 0 Then Return
+        Model.Features.Clear()
+        Model.Features.AddRange(CType(history(history.Count - 1), System.Collections.ArrayList))
+        history.RemoveAt(history.Count - 1)
+        Dirty = True : RefreshPart()
+    End Sub
     Public Model As New Part()
     Public FileName As String = ""
     Public Dirty As Boolean
@@ -67,6 +88,8 @@ Public Class PartWindow
         For Each entry In Result.Errors
             Dim index As Integer = CInt(entry.Key) - 1
             If index >= 0 And index < Tree.Nodes.Count Then
+                Dim feature As Feature = CType(Model.Features(index), Feature)
+                If feature.Kind = 6 And Not MdiParent Is Nothing Then CType(MdiParent, MainWindow).GagHost.TriggerCalvin("fillet-failed", feature.Name, False)
                 Tree.Nodes(index).ForeColor = Color.Red
                 Tree.Nodes(index).Text &= " [" & CStr(entry.Value) & "]"
             End If
@@ -75,6 +98,8 @@ Public Class PartWindow
     Public Sub EditFeature(ByVal sender As Object, ByVal e As EventArgs)
         If Tree.SelectedNode Is Nothing Then Return
         Dim f As Feature = CType(Tree.SelectedNode.Tag, Feature)
+        If Not CType(MdiParent, MainWindow).EditionAllows(f.Kind) Then Return
+        Remember()
         Dim d As New ParamsDialog(f.Name, f)
         If d.ShowDialog(Me) = DialogResult.OK Then Dirty = True : RefreshPart()
     End Sub

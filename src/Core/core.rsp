@@ -15,3 +15,16 @@ src\Core\Geometry\modSheetMetal.vb
 src\Core\Model\Feature.vb
 src\Core\Model\Part.vb
 src\Core\PartFile.vb
+src\Core\Gags\Activation.vb
+src\Core\Gags\Behaviour.vb
+src\Core\Gags\GagSettings.vb
+src\Core\Gags\HelpSearch.vb
+src\Core\Gags\IsoWriter.vb
+src\Core\Gags\ToolbarUsage.vb
+src\Core\ShellLoft\FloorHoles.vb
+src\Core\ShellLoft\InkRecognizer.vb
+src\Core\ShellLoft\Loft.vb
+src\Core\ShellLoft\MeshWriter.vb
+src\Core\ShellLoft\Outline.vb
+src\Core\ShellLoft\Shell.vb
+src\Core\ShellLoft\ShellLoftBuilder.vb

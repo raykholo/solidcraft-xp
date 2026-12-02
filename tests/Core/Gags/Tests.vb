@@ -4,13 +4,13 @@ Imports System.IO
 Imports System.Text
 Imports System.Collections
 Imports SolidCraft.Core
-Module Tests
+Public Class GagTests
  Private count As Integer
  Private Sub Check(ByVal value As Boolean, ByVal name As String)
   count += 1
   If Not value Then Throw New Exception(name)
  End Sub
- Sub Main()
+ <Test()> Public Sub AllGagChecks()
   Try
    Check(ProductKeys.Valid(ProductKeys.Sticker), "sticker")
    Check(Not ProductKeys.Valid("bad"), "bad key")
@@ -135,7 +135,7 @@ Module Tests
    Console.WriteLine("Tests run: " & count & ", Failures: 0")
   Catch ex As Exception
    Console.WriteLine("Tests run: " & count & ", Failures: 1: " & ex.ToString())
-   Environment.ExitCode = 1
+   Throw
   End Try
  End Sub
-End Module
+End Class

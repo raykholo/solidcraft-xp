@@ -155,6 +155,12 @@ Public Class RemoteControl
             If line = "look" Then
                 answer = NativeWindows("") & Describe(host)
                 If Not Form.ActiveForm Is Nothing AndAlso Not Form.ActiveForm Is host Then answer = Describe(Form.ActiveForm) & vbLf & answer
+            ElseIf line = "balloon" Then
+                answer = host.GagHost.Balloons.CurrentText
+            ElseIf line = "calvin" Then
+                answer = host.GagHost.Calvin.Animation & vbLf & host.GagHost.Calvin.Balloon.Text
+            ElseIf line = "tray" Then
+                answer = host.GagHost.Balloons.TrayText
             ElseIf line = "gl" Then
                 answer = Gl.ReadLog()
             ElseIf line = "rect" Then
@@ -196,7 +202,11 @@ Public Class RemoteControl
                 Return
             End If
             Reply(answer)
-            If line.StartsWith("menu ") Then
+            If line = "crash real" Then
+                Throw New InvalidOperationException("Forced remote exception.")
+            ElseIf line.StartsWith("gag ") Then
+                host.FireGag(line.Substring(4))
+            ElseIf line.StartsWith("menu ") Then
                 Dim command As String = line.Substring(line.LastIndexOf(">"c) + 1).Trim().TrimEnd("."c)
                 host.Execute(command)
             ElseIf line = "yes" Then
@@ -243,6 +253,10 @@ Public Class RemoteControl
                 host.Close()
             End If
         Catch ex As Exception
+            If line = "crash real" Then
+                Program.ReportException(ex)
+                Return
+            End If
             If Not client Is Nothing Then
                 Try
                     Reply("error: " & ex.Message)

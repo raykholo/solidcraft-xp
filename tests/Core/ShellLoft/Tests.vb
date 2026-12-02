@@ -2,7 +2,7 @@ Option Strict On
 Imports System
 Imports System.Collections
 Imports SolidCraft.Core
-Module Tests
+Public Class ShellLoftTests
  Private count, failures As Integer
  Private Sub Assert(ByVal ok As Boolean, ByVal message As String)
   count += 1
@@ -226,9 +226,9 @@ Module Tests
   Assert(InkRecognizer.Recognize(New Double() {0, 0, 10, 0, 4, 6, 10, 10, 0, 10, 0, 0}) Is Nothing, "scribble prompts")
   Assert(InkRecognizer.Recognize(New Double() {0, 0, 1, 0, 1, 1, 0, 1}) Is Nothing, "open stroke")
  End Sub
- Public Sub Main()
+ <Test()> Public Sub AllShellLoftChecks()
   ShellTests() : MoreHoles() : LoftTests() : InkTests()
   Console.WriteLine("Tests run: " & count & ", Failures: " & failures)
-  Environment.ExitCode = failures
+  If failures <> 0 Then Throw New Exception(CStr(failures) & " shell/loft failures")
  End Sub
-End Module
+End Class

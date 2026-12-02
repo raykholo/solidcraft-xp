@@ -174,7 +174,19 @@ End Class
 Public Class BalloonHost
  Inherits ComponentModel.Component
  Private icon As New NotifyIcon()
+ Private keyIcon As New NotifyIcon()
+ Private shieldIcon As New NotifyIcon()
+ Private messengerIcon As New NotifyIcon()
  Private twin As New Button()
+ Public TrayText As String = "SolidCraft XP"
+ Public Sub UpdateStatus(ByVal days As Integer, ByVal activated As Boolean, ByVal security As SecurityState)
+  keyIcon.Icon = SystemIcons.Information : keyIcon.Text = CStr(days) & " days left for activation" : keyIcon.Visible = Not activated
+  shieldIcon.Icon = SystemIcons.Warning : shieldIcon.Text = "Security Center: " & security.Colour() : shieldIcon.Visible = security.ServicePack2
+  messengerIcon.Icon = SystemIcons.Information : messengerIcon.Text = "SolidCraft Messenger" : messengerIcon.Visible = True
+  TrayText = icon.Text & Environment.NewLine & messengerIcon.Text
+  If keyIcon.Visible Then TrayText &= Environment.NewLine & keyIcon.Text
+  If shieldIcon.Visible Then TrayText &= Environment.NewLine & shieldIcon.Text
+ End Sub
  Private queue As New BalloonQueue()
  Private popup As New Form()
  Private label As New Label()
@@ -193,13 +205,18 @@ Public Class BalloonHost
   queue.Tick(seconds) : label.Text = queue.Current
   If queue.Current = "" Then popup.Hide() Else popup.Show()
  End Sub
+ Public ReadOnly Property CurrentText() As String
+  Get
+   Return queue.Current
+  End Get
+ End Property
  Public LastClicked As String = ""
  Public Event BalloonClicked As EventHandler
  Private Sub Clicked(ByVal sender As Object, ByVal e As EventArgs)
   LastClicked = queue.Click() : popup.Hide() : RaiseEvent BalloonClicked(Me, EventArgs.Empty)
  End Sub
  Protected Overrides Sub Dispose(ByVal disposing As Boolean)
-  If disposing Then icon.Dispose() : popup.Dispose() : twin.Dispose()
+  If disposing Then icon.Dispose() : keyIcon.Dispose() : shieldIcon.Dispose() : messengerIcon.Dispose() : popup.Dispose() : twin.Dispose()
   MyBase.Dispose(disposing)
  End Sub
 End Class

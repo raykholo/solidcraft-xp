@@ -72,7 +72,7 @@ Public Class GagController
  Private owner As Form
  Private timer As New Timer()
  Private started As DateTime = DateTime.Now
- Private toolbarSent, updateSent, signInSent As Boolean
+ Private toolbarSent, updateSent, signInSent, tourSent, filletSent As Boolean
  Private savedSecurity As String = ""
  Private messenger As New MessengerState(2002)
  Private nextRecover As Double = 600
@@ -90,7 +90,7 @@ Public Class GagController
   AddHandler Calvin.BracketCreated, AddressOf ApplyBracket
   AddHandler Calvin.DisableForSession, AddressOf DisableCalvin
   AddHandler Calvin.SuppressTip, AddressOf SuppressTip
-  AddHandler Application.ThreadException, AddressOf ThreadFailed : Scheduler = New GagScheduler(2002, args)
+  Scheduler = New GagScheduler(2002, args)
   nextCrash = Scheduler.NextCrash()
   If Scheduler.Fast Then nextSignIn = 400
   Balloons = New BalloonHost(notificationArea)
@@ -110,14 +110,22 @@ Public Class GagController
   ShowCrash(e.Exception)
  End Sub
  Private Sub Tick(ByVal sender As Object, ByVal e As EventArgs)
+  Modal = Not Form.ActiveForm Is Nothing AndAlso Form.ActiveForm.Modal
   Dim currentSecurity As String = Security.ServicePack2.ToString() & Security.FirewallOn.ToString() & Security.UpdatesOn.ToString() & Security.MonitoringOff.ToString() & Security.InstalledUpdates.Count.ToString()
   If currentSecurity <> savedSecurity Then
    savedSecurity = currentSecurity : RaiseEvent PersistSettings(Me, EventArgs.Empty)
   End If
   Dim elapsed As Double = (DateTime.Now - started).TotalSeconds
   Balloons.Tick(elapsed)
+  Balloons.UpdateStatus(Clock.DaysLeft(Scheduler.Today), Clock.Activated, Security)
   If Scheduler.Allows("BALLOONS") And Not toolbarSent And elapsed >= Scheduler.Delay(600) Then
    toolbarSent = True : Balloons.Enqueue("You have unused features on your toolbar. Click here to hide them.")
+  End If
+  If Scheduler.Allows("BALLOONS") And Not tourSent And elapsed >= Scheduler.Delay(60) Then
+   tourSent = True : Balloons.Enqueue("SolidCraft XP tour: Take a tour of SolidCraft XP. Click here.")
+  End If
+  If Scheduler.Allows("BALLOONS") And Not filletSent And elapsed >= Scheduler.Delay(300) Then
+   filletSent = True : Balloons.Enqueue("New fillets are available. Click here to see them.")
   End If
   If elapsed >= Scheduler.Delay(nextRecover) Then
    RaiseEvent SaveAutoRecover(Me, EventArgs.Empty)
@@ -147,6 +155,10 @@ Public Class GagController
  End Sub
  Private Sub BalloonClick(ByVal sender As Object, ByVal e As EventArgs)
   ' The host's public action event lets the shell route other balloon types.
+  If Balloons.LastClicked.StartsWith("You have files waiting") Then System.Diagnostics.Process.Start(CType(owner, MainWindow).CdFolder())
+  If Balloons.LastClicked.IndexOf("days left for activation") >= 0 Then CType(owner, MainWindow).Execute("Activate")
+  If Balloons.LastClicked.StartsWith("New fillets") Then CType(owner, MainWindow).Execute("Fillet")
+  If Balloons.LastClicked.StartsWith("SolidCraft XP tour") Then Gags.ShowTour(owner)
   If Balloons.LastClicked = "Updates are ready for your part" Then
    Dim update As New UpdateDialog(Security) : update.Show(owner)
   End If
@@ -169,7 +181,7 @@ Public Class GagController
   End If
  End Sub
  Public Function AllowFeature(ByVal kind As Integer) As Boolean
-  If Not Security.NeedsAlert(kind) Then Return True
+  If Not Security.ServicePack2 OrElse Not Security.NeedsAlert(kind) Then Return True
   Dim answer As DialogResult = MessageBox.Show(owner, "To help protect your part, Fillet Firewall has blocked some features of this command. Do you want to keep blocking this command? Yes: Keep Blocking. No: Unblock. Cancel: Ask Me Later.", "SolidCraft Security Alert", MessageBoxButtons.YesNoCancel)
   Dim choice As String = "Ask Me Later"
   If answer = DialogResult.Yes Then choice = "Keep Blocking"

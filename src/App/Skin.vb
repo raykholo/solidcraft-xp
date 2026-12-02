@@ -131,6 +131,7 @@ Public Class SkinForm
 End Class
 Public Class PaintedMenu
     Inherits MenuItem
+    Public Greyed As Boolean
     Public Shared DrawShadows As Boolean = True
     Public Sub New(ByVal caption As String, ByVal handler As EventHandler)
         MyBase.New(caption, handler)
@@ -145,6 +146,7 @@ Public Class PaintedMenu
         e.Graphics.FillRectangle(b, e.Bounds) : b.Dispose()
         Dim ink As Brush = Brushes.Black
         If (e.State And DrawItemState.Selected) <> 0 Then ink = Brushes.White
+        If Greyed Then ink = Brushes.Gray
         If DrawShadows Then e.Graphics.DrawLine(Pens.LightGray, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1)
         e.Graphics.DrawString(Text, SystemFonts.MenuFont, ink, e.Bounds.X + 26, e.Bounds.Y + 4)
     End Sub

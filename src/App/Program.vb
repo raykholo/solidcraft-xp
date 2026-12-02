@@ -3,12 +3,14 @@ Imports System.IO
 Imports System.Threading
 Imports System.Windows.Forms
 Public Module Program
+    Public MainShell As MainWindow
     <STAThread()> Public Sub Main()
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException)
         AddHandler Application.ThreadException, AddressOf ThreadFailed
         AddHandler AppDomain.CurrentDomain.UnhandledException, AddressOf DomainFailed
         Try
-            Application.Run(New MainWindow())
+            MainShell = New MainWindow()
+            Application.Run(MainShell)
         Catch ex As Exception
             ReportException(ex)
         End Try
@@ -22,7 +24,11 @@ Public Module Program
         ReportException(e.ExceptionObject)
     End Sub
 
-    Private Sub ReportException(ByVal failure As Object)
+    Private Function TryException(ByVal failure As Object) As Exception
+        If TypeOf failure Is Exception Then Return CType(failure, Exception)
+        Return New Exception(Convert.ToString(failure))
+    End Function
+    Public Sub ReportException(ByVal failure As Object)
         Dim detail As String = "Unknown exception."
         If Not failure Is Nothing Then detail = failure.ToString()
         Try
@@ -38,6 +44,11 @@ Public Module Program
         Catch ex As Exception
             ' A full disk must not send reporting back into the exception handler.
         End Try
-        MessageBox.Show("SolidCraft XP encountered a problem." & vbCrLf & detail, "SolidCraft XP", MessageBoxButtons.OK, MessageBoxIcon.Error)
+        If Not MainShell Is Nothing AndAlso Not MainShell.GagHost Is Nothing Then
+            MainShell.GagHost.ShowCrash(TryException(failure))
+        Else
+            Dim dialog As New SolidCraft.AppGags.CrashDialog(detail, True)
+            dialog.ShowDialog()
+        End If
     End Sub
 End Module

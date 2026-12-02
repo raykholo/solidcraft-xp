@@ -86,3 +86,19 @@ Public Class DisplayDialog
         e.Graphics.DrawString("SolidCraft XP", Font, Brushes.White, 20, 20)
     End Sub
 End Class
+
+Public Class RenameDialog
+    Inherits Form
+    Private input As New TextBox()
+    Public ReadOnly Property Value() As String
+        Get
+            Return input.Text
+        End Get
+    End Property
+    Public Sub New(ByVal value As String)
+        Text = "Rename feature" : Size = New Size(320, 140)
+        input.Text = value : input.Dock = DockStyle.Top : Controls.Add(input)
+        Dim ok As New Button() : ok.Text = "OK" : ok.Dock = DockStyle.Bottom
+        ok.DialogResult = DialogResult.OK : Controls.Add(ok) : AcceptButton = ok
+    End Sub
+End Class

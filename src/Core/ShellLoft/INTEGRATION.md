@@ -1,10 +1,5 @@
-C2 integration
-==============
-
-The production classes live in SolidCraft.Core. Delete C2Shim.vb,
-C2.Core.vbproj and the lane-private C2.Tests.vbproj when integrating with
-Core's projects. Keep Tests.vb in a separate executable or adapt its Main
-to the shared test runner. Include the production VB files in core.rsp.
+Integrated into the shared Core project, response file and reflection test runner.
+The lane shims and private projects have been removed.
 
 Builder calls ShellLoftBuilder.Build(part, oneBasedFeatureIndex) for kinds
 30 and 31. It returns Mesh and raises ArgumentException with the rebuild
@@ -49,6 +44,3 @@ InkRecognizer.Prompt and the three specified choices. A closing gap up to
 not bias the centroid. No stroke is stored. UI, edition gates and remote
 command registration remain in their owning lanes.
 
-Run dotnet run --project tests/Core/ShellLoft/C2.Tests.vbproj with the offline
-toolchain environment. Both projects put intermediate and final output
-under the worktree's ignored .lane directory.

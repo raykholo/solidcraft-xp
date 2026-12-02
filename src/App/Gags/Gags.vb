@@ -126,6 +126,7 @@ End Class
 Public Class UpgradeDialog
  Inherits GagDialog
  Public Edition As String = "Home Edition"
+ Public ProductKey As String = ""
  Private key As New TextBox()
  Public Sub New()
   MyBase.New("Upgrade SolidCraft XP", "This feature is available in SolidCraft XP Professional. Upgrade now?")
@@ -135,7 +136,7 @@ Public Class UpgradeDialog
  Private Sub Upgrade(ByVal sender As Object, ByVal e As EventArgs)
   If ProductKeys.Valid(key.Text) Then
    If ProductKeys.Edition(key.Text) = "Professional" Then
-    Edition = "Professional" : Body.Text = "Thank you for your purchase."
+    ProductKey = key.Text : Edition = "Professional" : Body.Text = "Thank you for your purchase."
     DialogResult = DialogResult.OK
     Return
    End If

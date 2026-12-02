@@ -14,6 +14,30 @@ Public Class Builder
  Public Shared Function Build(ByVal p As Part) As BuildResult
   Dim result As New BuildResult, d As New KernelPart, i As Integer
   d = ToKernel(p)
+  Dim additions As New ArrayList
+  For i = 1 To p.Count
+   Dim feature As Feature = CType(p.Features(i - 1), Feature)
+   If Not feature.Suppressed AndAlso (feature.Kind = 30 Or feature.Kind = 31) Then
+    Try
+     Dim built As Mesh = SolidCraft.Core.ShellLoftBuilder.Build(p, i)
+     Dim face As Integer
+     For face = 0 To built.FaceIds.Length - 1
+      built.FaceIds(face) = i
+     Next
+     additions.Add(built)
+     If feature.Kind = 30 And feature.Ref >= 1 And feature.Ref <= d.Count Then
+      d.Features(feature.Ref).Suppressed = True
+      Dim related As Integer
+      For related = feature.Ref + 1 To d.Count
+       If d.Features(related).Ref = feature.Ref Or d.Features(related).Ref = i Then d.Features(related).Suppressed = True
+      Next
+     End If
+    Catch ex As ArgumentException
+     result.Errors(i) = ex.Message
+    End Try
+    d.Features(i).Suppressed = True
+   End If
+  Next
   SyncLock GetType(Builder)
    For i = 1 To d.Count
     If Not d.Features(i).Suppressed Then
@@ -35,6 +59,21 @@ Public Class Builder
    result.Mesh.Triangles = CType(inds.ToArray(GetType(Integer)), Integer())
    result.Mesh.FaceIds = CType(ids.ToArray(GetType(Integer)), Integer())
   End SyncLock
+  Dim addition As Mesh
+  For Each addition In additions
+   Dim offset As Integer = result.Mesh.Vertices.Length \ 3
+   Dim vertexCount As Integer = result.Mesh.Vertices.Length
+   Dim indexCount As Integer = result.Mesh.Triangles.Length
+   Dim faceCount As Integer = result.Mesh.FaceIds.Length
+   ReDim Preserve result.Mesh.Vertices(vertexCount + addition.Vertices.Length - 1)
+   ReDim Preserve result.Mesh.Triangles(indexCount + addition.Triangles.Length - 1)
+   ReDim Preserve result.Mesh.FaceIds(faceCount + addition.FaceIds.Length - 1)
+   Array.Copy(addition.Vertices, 0, result.Mesh.Vertices, vertexCount, addition.Vertices.Length)
+   For i = 0 To addition.Triangles.Length - 1
+    result.Mesh.Triangles(indexCount + i) = addition.Triangles(i) + offset
+   Next
+   Array.Copy(addition.FaceIds, 0, result.Mesh.FaceIds, faceCount, addition.FaceIds.Length)
+  Next
   Return result
  End Function
  Friend Shared Function ToKernel(ByVal p As Part) As KernelPart
@@ -82,6 +121,21 @@ Public Class MeshCheck
    Next
   Next
   Return h
+ End Function
+ Public Shared Function OpenEdgeCount(ByVal m As Mesh) As Integer
+  Dim count As Integer, edge() As Integer
+  For Each edge In Edges(m, True).Values
+   If edge(0) <> 2 Then count += 1
+  Next
+  Return count
+ End Function
+ Public Shared Function InsideOutFaceCount(ByVal m As Mesh) As Integer
+  If Volume(m) < 0 Then Return m.Triangles.Length \ 3
+  Dim count As Integer, edge() As Integer
+  For Each edge In Edges(m, True).Values
+   If edge(0) = 2 And edge(1) <> 0 Then count += 1
+  Next
+  Return count
  End Function
  Public Shared Function IsClosed(ByVal m As Mesh) As Boolean
   If m.Triangles.Length = 0 Then Return False

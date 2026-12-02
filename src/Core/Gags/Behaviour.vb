@@ -96,7 +96,7 @@ Public Class SecurityState
  Private asked As Boolean
  Private unblocked As Boolean
  Public Function NeedsAlert(ByVal kind As Integer) As Boolean
-  Return FirewallOn And Not unblocked And Not asked And (kind = 6 Or kind = 7)
+  Return FirewallOn And Not unblocked And (kind = 6 Or kind = 7)
  End Function
  Public Function Decide(ByVal choice As String) As Boolean
   asked = True
