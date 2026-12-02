@@ -15,7 +15,6 @@ Public Class GlView
     Private fitBox() As Double = New Double() {0, 0, 0, 1}
     Private panX As Double, panY As Double
     Private dc As IntPtr, rc As IntPtr
-    Private initializing As Boolean
     Private mode As ShadingMode = ShadingMode.Smooth
     Private last As Point
     Private downPoint As Point
@@ -29,6 +28,7 @@ Public Class GlView
     Public Pipes As Boolean
 
     Public Sub New()
+        GlProbe.SelectedFormat()
         Me.SetStyle(ControlStyles.Opaque Or ControlStyles.UserPaint Or ControlStyles.AllPaintingInWmPaint, True)
         Me.SetStyle(ControlStyles.DoubleBuffer, False)
         Me.TabStop = True
@@ -42,9 +42,6 @@ Public Class GlView
     End Property
     Protected Overrides Sub OnHandleCreated(ByVal e As EventArgs)
         MyBase.OnHandleCreated(e)
-        ' RecreateHandle raises OnHandleCreated synchronously. The outer loop owns retries.
-        If initializing Then Return
-        initializing = True
         Try
             If Not ForceFallback Then InitializeGraphics()
         Catch ex As Exception
@@ -54,8 +51,6 @@ Public Class GlView
                 Gl.wglDeleteContext(rc)
                 rc = IntPtr.Zero
             End If
-        Finally
-            initializing = False
         End Try
         If rc = IntPtr.Zero Then RaiseEvent GraphicsFallback("Your graphics card does not support SolidCraft XP's colour mode. Showing SolidCraft 2000 mode.")
     End Sub
@@ -63,61 +58,23 @@ Public Class GlView
         dc = Gl.GetDC(Handle)
         Gl.Log("GetDC", dc)
         If dc = IntPtr.Zero Then Return
+        Dim index As Integer = GlProbe.SelectedFormat()
+        If index = 0 Then Return
         Dim p As New Gl.PixelFormat()
-        Dim size As Integer = System.Runtime.InteropServices.Marshal.SizeOf(p)
-        Gl.Log("PIXELFORMATDESCRIPTOR size", size)
-        Dim count As Integer = Gl.DescribePixelFormat(dc, 1, size, p)
-        Gl.Log("DescribePixelFormat count", count)
-        Dim candidates As New System.Collections.ArrayList()
-        Dim tier As Integer, index As Integer
-        ' ICD formats first, then generic accelerated, finally GDI Generic software.
-        For tier = 0 To 2
-            For index = 1 To count
-                If Gl.DescribePixelFormat(dc, index, size, p) > 0 Then
-                    Dim rank As Integer = 0
-                    If (p.Flags And &H1000) <> 0 Then
-                        rank = 1
-                    ElseIf (p.Flags And &H40) <> 0 Then
-                        rank = 2
-                    End If
-                    If rank = tier And (p.Flags And &H25) = &H25 And p.PixelType = 0 And p.ColorBits >= 16 And p.DepthBits >= 16 And p.LayerType = 0 Then candidates.Add(index)
-                End If
-            Next
-        Next
-        Dim attempt As Integer
-        For attempt = 0 To candidates.Count - 1
-            If attempt > 0 Then
-                ' A failed context still leaves the window's pixel format fixed.
-                ' Destruction releases its DC; acquire one for the new window only.
-                RecreateHandle()
-                dc = Gl.GetDC(Handle)
-                Gl.Log("GetDC retry", dc)
-                If dc = IntPtr.Zero Then Return
-            End If
-            index = CInt(candidates(attempt))
-            If Gl.DescribePixelFormat(dc, index, size, p) > 0 Then
-                Gl.Log("Trying pixel format", index.ToString() & " flags=0x" & p.Flags.ToString("X"))
-                Dim setOK As Boolean = Gl.SetPixelFormat(dc, index, p)
-                Gl.Log("SetPixelFormat", setOK)
-                If setOK Then
-                    rc = Gl.wglCreateContext(dc)
-                    Gl.Log("wglCreateContext", rc)
-                    If rc <> IntPtr.Zero Then
-                        Dim currentOK As Boolean = Gl.wglMakeCurrent(dc, rc)
-                        Gl.Log("wglMakeCurrent", currentOK)
-                        If currentOK Then
-                            Gl.Log("Chosen pixel format", index.ToString() & " flags=0x" & p.Flags.ToString("X"))
-                            Gl.Log("GL_VENDOR", System.Runtime.InteropServices.Marshal.PtrToStringAnsi(Gl.glGetString(&H1F00)))
-                            Gl.Log("GL_RENDERER", System.Runtime.InteropServices.Marshal.PtrToStringAnsi(Gl.glGetString(&H1F01)))
-                            Gl.Log("GL_VERSION", System.Runtime.InteropServices.Marshal.PtrToStringAnsi(Gl.glGetString(&H1F02)))
-                            Return
-                        End If
-                        Gl.Log("wglDeleteContext", Gl.wglDeleteContext(rc))
-                        rc = IntPtr.Zero
-                    End If
-                End If
-            End If
-        Next
+        If Gl.DescribePixelFormat(dc, index, System.Runtime.InteropServices.Marshal.SizeOf(p), p) = 0 Then Return
+        Gl.Log("View cached pixel format", index.ToString() & " flags=0x" & p.Flags.ToString("X"))
+        Dim ok As Boolean = Gl.SetPixelFormat(dc, index, p)
+        Gl.Log("View SetPixelFormat", ok)
+        If Not ok Then Return
+        rc = Gl.wglCreateContext(dc)
+        Gl.Log("View wglCreateContext", rc)
+        If rc = IntPtr.Zero Then Return
+        ok = Gl.wglMakeCurrent(dc, rc)
+        Gl.Log("View wglMakeCurrent", ok)
+        If Not ok Then
+            Gl.Log("View delete context", Gl.wglDeleteContext(rc))
+            rc = IntPtr.Zero
+        End If
     End Sub
     Protected Overrides Sub OnHandleDestroyed(ByVal e As EventArgs)
         If rc <> IntPtr.Zero Then
