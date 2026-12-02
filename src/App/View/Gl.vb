@@ -118,6 +118,8 @@ Public Class Gl
     End Sub
     <DllImport("opengl32.dll", ExactSpelling:=True)> Public Shared Sub glBlendFunc(ByVal source As Integer, ByVal destination As Integer)
     End Sub
+    <DllImport("gdi32.dll", ExactSpelling:=True, SetLastError:=True)> Public Shared Function DescribePixelFormat(ByVal dc As IntPtr, ByVal index As Integer, ByVal size As Integer, ByRef p As PixelFormat) As Integer
+    End Function
     <DllImport("gdi32.dll", ExactSpelling:=True, SetLastError:=True)> Public Shared Function ChoosePixelFormat(ByVal dc As IntPtr, ByRef p As PixelFormat) As Integer
     End Function
     <DllImport("gdi32.dll", ExactSpelling:=True, SetLastError:=True)> Public Shared Function SetPixelFormat(ByVal dc As IntPtr, ByVal index As Integer, ByRef p As PixelFormat) As Boolean

@@ -261,8 +261,21 @@ Public Class RemoteControl
         End If
     End Sub
     Private Sub Reply(ByVal answer As String)
-        If answer.StartsWith(".") Then answer = "." & answer
-        Dim b() As Byte = Encoding.UTF8.GetBytes(answer.Replace(vbCr, "").Replace(vbLf & ".", vbLf & "..") & vbLf & "." & vbLf)
+        ' Emit every response line (including the complete GL log), then the terminator.
+        Dim reader As New System.IO.StringReader(answer)
+        Dim response As New StringBuilder()
+        Try
+            Dim line As String = reader.ReadLine()
+            While Not line Is Nothing
+                If line.StartsWith(".") Then response.Append(".")
+                response.Append(line) : response.Append(vbLf)
+                line = reader.ReadLine()
+            End While
+        Finally
+            reader.Close()
+        End Try
+        response.Append("." & vbLf)
+        Dim b() As Byte = Encoding.UTF8.GetBytes(response.ToString())
         client.GetStream().Write(b, 0, b.Length)
     End Sub
     Private Function Describe(ByVal c As Control) As String
