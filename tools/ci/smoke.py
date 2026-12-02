@@ -223,12 +223,17 @@ def main():
             contains(say('look'),'Service Pack 2')
             menu('Design > Security Center'); shot('security-center')
             contains(say('tray'),'red')
+            click('Cancel')  # Close Security Center before invoking another gag.
             gag('firewall')
-            before=say('features'); click('Keep Blocking')
+            before=say('features'); say('yes')  # Alert: Yes means Keep Blocking.
             assert say('features') == before
-            gag('firewall'); click('Unblock')
-            assert say('features') != before
+            gag('firewall'); say('no')  # Alert: No means Unblock.
+            click('OK')  # Accept the Fillet parameters after unblocking.
+            after = say('features')
+            assert after != before
+            assert len(after.splitlines()) == len(before.splitlines()) + 1, (before, after)
             gag('scan'); contains(say('look'),'0 open edges')
+            click('OK')
             gag('messenger'); contains(say('balloon'),'signed in')
             rect=say('rect'); gag('nudge'); time.sleep(1.5)
             assert say('rect') == rect, 'Nudge displaced window'
@@ -246,6 +251,7 @@ def main():
             report = say('look')
             match = re.search(r'(\d+) open edges', report)
             assert match and int(match[1]) > 0, report
+            click('OK')
             menu('File > New')
             menu('Sketch > Rectangle')
             click('OK')

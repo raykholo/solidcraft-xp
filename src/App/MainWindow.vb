@@ -551,7 +551,12 @@ Public Class MainWindow
             Case "splash"
                 Dim splash As New SplashWindow(ProductKeys.Edition(ProductKey)) : splash.Show(Me)
             Case "security" : Execute("Security Center")
-            Case "messenger" : Execute("Messenger")
+            Case "firewall" : Execute("Fillet")
+            Case "scan" : ScanPart(Me, EventArgs.Empty)
+            Case "nudge"
+                Dim animation As New NudgeAnimation(Me)
+            Case "updates" : GagHost.ForceBalloon("Updates are ready for your part")
+            Case "messenger" : GagHost.ForceBalloon("Turbo Fillet has just signed in.")
             Case "cd" : Execute("CD Drive")
             Case "help" : Execute("Help and Support")
             Case "tour" : Execute("Tour")

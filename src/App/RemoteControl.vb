@@ -229,7 +229,7 @@ Public Class RemoteControl
             End If
             If line.StartsWith("gag ") Then
                 Dim name As String = line.Substring(4).ToLowerInvariant()
-                If Array.IndexOf(New String() {"crash", "calvin", "balloon", "balloons", "activation", "sp2", "splash", "security", "messenger", "cd", "help", "tour", "recover", "autorecover", "information", "infobar"}, name) < 0 Then Throw New ArgumentException("Unknown gag: " & name)
+                If Array.IndexOf(New String() {"crash", "calvin", "balloon", "balloons", "activation", "sp2", "splash", "security", "messenger", "cd", "help", "tour", "recover", "autorecover", "information", "infobar", "firewall", "scan", "nudge", "updates"}, name) < 0 Then Throw New ArgumentException("Unknown gag: " & name)
             End If
             If line.StartsWith("gag ") Or line.StartsWith("menu ") Then
                 If Not host.GagHost.CanFire() Then Throw New InvalidOperationException("Action refused: " & host.GagHost.BlockingReason())
