@@ -137,7 +137,7 @@ Public Class PartWindow
         End Try
     End Function
     Private Sub AskSave(ByVal sender As Object, ByVal e As System.ComponentModel.CancelEventArgs)
-        If Not Dirty Then Return
+        If Me Is Program.RecoveredPart OrElse Not Dirty Then Return
         Dim answer As DialogResult = MessageBox.Show(Me, "Save changes to " & Model.Title & "?", "SolidCraft XP", MessageBoxButtons.YesNoCancel)
         If answer = DialogResult.Cancel Then e.Cancel = True
         If answer = DialogResult.Yes Then e.Cancel = Not SavePart(False)

@@ -64,14 +64,20 @@ Public Class RemoteControl
         End While
         Return False
     End Function
-    Private Function NativeWindows(ByVal click As String) As String
+    Private Function NativeWindows(ByVal click As String, Optional ByVal nativeOnly As Boolean = False) As String
         Dim active As New StringBuilder(512)
         ReadCaption(GetForegroundWindow(), active)
         Dim h As IntPtr = GetWindow(GetDesktopWindow(), 5), result As String = "Active window: " & active.ToString() & vbLf
         Dim process As Integer
         While h <> IntPtr.Zero
             GetWindowThreadProcessId(h, process)
-            If process = Diagnostics.Process.GetCurrentProcess().Id And IsWindowVisible(h) Then result &= NativeChildren(h, click)
+            If process = Diagnostics.Process.GetCurrentProcess().Id And IsWindowVisible(h) Then
+                Dim kind As New StringBuilder(128)
+                GetClassName(h, kind, kind.Capacity)
+                ' Managed forms are already in the UI-thread description. Include
+                ' native message/file dialogs here without duplicating wizard IDs.
+                If Not nativeOnly Or kind.ToString() = "#32770" Then result &= NativeChildren(h, click)
+            End If
             h = GetWindow(h, 2)
         End While
         Return result
@@ -138,7 +144,7 @@ Public Class RemoteControl
                 Reply(host.GagHost.StartupComplete.ToString()) : Return
             End If
             If line = "look" Then
-                Reply(NativeWindows("") & description) : Return
+                Reply(NativeWindows("", True) & description) : Return
             End If
             If line = "yes" Or line = "no" Or line = "ok" Or line = "click OK" Then
                 Dim button As String = line
@@ -167,7 +173,7 @@ Public Class RemoteControl
             ' Reply before opening a modal dialog so the next command can close it.
             Dim answer As String = "ok"
             If line = "look" Then
-                answer = NativeWindows("") & Describe(host)
+                answer = NativeWindows("", True) & Describe(host)
                 If Not Form.ActiveForm Is Nothing AndAlso Not Form.ActiveForm Is host Then answer = Describe(Form.ActiveForm) & vbLf & answer
             ElseIf line = "crashinfo" Then
                 answer = "No crash dialog"
@@ -344,6 +350,7 @@ Public Class RemoteControl
     End Sub
     Private Function Describe(ByVal c As Control) As String
         Dim text As String = c.Text & vbLf, child As Control
+        If TypeOf c Is GlView AndAlso CType(c, GlView).Pipes Then text &= "Pipes" & vbLf
         If TypeOf c Is TextBox Then text = "Field " & c.Name & ": " & c.Text & vbLf
         If TypeOf c Is TreeView Then
             Dim node As TreeNode

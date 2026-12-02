@@ -92,21 +92,30 @@ def main():
             def menu(path): action('menu '+path)
             def click(label): say('click '+label)
             def gag(name): action('gag '+name)
-            def dismiss_startup():
+            def dismiss_startup(expect_activation=False):
+                saw_activation = False
                 deadline = time.monotonic() + 30
                 while time.monotonic() < deadline:
                     text = say('look').lower()
-                    if 'activated before you can continue' in text or 'recover ' in text:
+                    if 'activated before you can continue' in text:
+                        saw_activation = True
+                        say('no')
+                    elif 'recover ' in text:
                         say('no')
                     elif 'disk space' in text or 'upgraded to solidcraft' in text:
                         say('ok')
                     if say('ready') == 'True':
+                        assert not expect_activation or saw_activation, 'Expired activation prompt was not shown'
                         return
                     time.sleep(.1)
                 raise AssertionError('Startup did not finish: '+say('look'))
             def openpart(path):
                 if not path.is_file():
                     raise FileNotFoundError("Smoke part does not exist: "+str(path))
+                expected_title = path.stem
+                if path.suffix.lower() == '.scxp':
+                    import xml.etree.ElementTree as ET
+                    expected_title = ET.parse(path).getroot().attrib['title']
                 say('open '+str(path.resolve()))
                 deadline = time.monotonic() + 30
                 while time.monotonic() < deadline:
@@ -116,8 +125,9 @@ def main():
                     elif '#32770:' in text:
                         raise AssertionError('Opening '+str(path)+' was blocked by a dialog:\n'+text)
                     # The part is installed only after the upgrade box is answered.
-                    if path.stem.lower() in text.lower() and 'upgraded to SolidCraft XP' not in text:
-                        return
+                    if expected_title.lower() in text.lower() and 'upgraded to SolidCraft XP' not in text:
+                        if say('document') == expected_title:
+                            return
                     time.sleep(.1)
                 raise AssertionError('Part did not open: '+str(path)+'\n'+say('look'))
             dismiss_startup()
@@ -344,21 +354,36 @@ def main():
             r.close(); r = None
             p.terminate(); p.wait(timeout=15)
             # Corrupt the checksum intentionally: the contract resets it to expired.
-            settings = Path(__import__('os').environ['APPDATA'])/'SolidCraft XP/settings.xml'
+            activation_file = Path(os.environ['APPDATA'])/'SolidCraft XP/activation.xml'
             import xml.etree.ElementTree as ET
-            tree = ET.parse(settings)
-            for node in tree.iter():
-                if node.tag.lower() == 'activated': node.text = 'False'
-                if node.tag.lower() == 'checksum': node.text = 'smoke-invalid'
-            tree.write(settings,encoding='utf-8',xml_declaration=True)
+            tree = ET.parse(activation_file)
+            activation_state = tree.getroot()
+            assert activation_state.tag == 'activation' and 'checksum' in activation_state.attrib
+            activation_state.set('active', 'False')
+            activation_state.set('checksum', 'smoke-invalid')
+            tree.write(activation_file,encoding='utf-8',xml_declaration=True)
             p = subprocess.Popen([str(exe),'/REMOTE','/FAST','/GAGS:SP2','/DATE:2099-12-31','/IDLE:5'])
             r = Remote(log); say = r.say
-            contains(say('look'),'activated before you can continue')
-            click('No')
+            dismiss_startup(expect_activation=True)
             contains(say('look'),'Not activated')
             contains(say('look'),'Service Pack 2')
-            time.sleep(5.5); contains(say('look'),'Pipes')
-            say('key escape'); assert 'Pipes' not in say('look')
+            # Pipes belongs to a part view; the restarted process has no parts.
+            openpart(root/'samples/Filleted Plate.sc2')
+            deadline = time.monotonic() + 15
+            while time.monotonic() < deadline:
+                idle_page = say('look')
+                if 'Pipes' in idle_page:
+                    break
+                time.sleep(.1)
+            contains(idle_page,'Pipes')
+            say('key escape')
+            deadline = time.monotonic() + 3
+            while time.monotonic() < deadline:
+                awake_page = say('look')
+                if 'Pipes' not in awake_page:
+                    break
+                time.sleep(.1)
+            assert 'Pipes' not in awake_page, awake_page
             menu('Help > Activate SolidCraft XP')
             click('Yes, I want to telephone a customer service representative')
             click('Next >')
@@ -371,19 +396,25 @@ def main():
             assert len(digits) == 8, 'Installation ID must have eight groups'
             click('Next >'); click('Next >')
             contains(say('look'),'activated')
+            contains(say('look'),'successfully activated')
             click('Finish')
             # An actual exception must exit and leave loadable recovery data.
             recover = Path(__import__('os').environ['APPDATA'])/'SolidCraft XP/AutoRecover'
             old = {f: f.stat().st_mtime_ns for f in recover.glob('*')}
+            expected_recovery_features = say('features')
             try: say('crash real')
             except (OSError, RuntimeError): pass
+            contains(say('crashinfo'), 'Crash kind: real')
+            click("Don't Send")
             p.wait(timeout=30)
             saved = [f for f in recover.glob('*') if old.get(f) != f.stat().st_mtime_ns]
             assert saved, 'Real crash wrote no AutoRecover part'
             r.close(); r = None
             p = subprocess.Popen([str(exe),'/REMOTE','/FAST','/GAGS:NONE'])
             r = Remote(log); say = r.say
+            dismiss_startup()
             openpart(saved[-1]); assert 'error' not in say('features').lower()
+            assert say('features') == expected_recovery_features, 'Recovered part differs from crashed part'
         finally:
             # Keep real exception evidence even when the process exits before a reply.
             crash_log = Path(os.environ.get('APPDATA', ''))/'SolidCraft XP/crash.log'

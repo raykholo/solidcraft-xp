@@ -125,7 +125,7 @@ Public Class MainWindow
     End Sub
     Private pendingFiles As New ArrayList()
     Private Sub WindowShown(ByVal sender As Object, ByVal e As EventArgs)
-        Text = "SolidCraft XP " & ProductKeys.Edition(ProductKey)
+        RefreshTitle()
         Dim splash As New SplashWindow(ProductKeys.Edition(ProductKey))
         If GagHost.Scheduler.Allows("SPLASH") Then splash.Show(Me)
         Directory.CreateDirectory(settingsPath)
@@ -135,7 +135,7 @@ Public Class MainWindow
         End If
         If Not activation.Activated And activation.DaysLeft(GagHost.Scheduler.Today) = 0 Then
             If MessageBox.Show(Me, "This copy of SolidCraft XP must be activated before you can continue. Do you want to activate now?", "Activation", MessageBoxButtons.YesNo) = DialogResult.Yes Then Execute("Activate")
-            Text &= " (Not activated)"
+            RefreshTitle()
         End If
         Dim recovery As String = Path.Combine(settingsPath, "AutoRecover")
         If Directory.Exists(recovery) Then
@@ -354,7 +354,9 @@ Public Class MainWindow
             Case "Tour" : Gags.ShowTour(Me)
             Case "Messenger" : Gags.ShowMessenger(Me)
             Case "Installed Updates" : Gags.ShowInstalledUpdates(Me, GagHost.Security)
-            Case "Activate" : Gags.ShowActivation(Me, activation, ProductKey)
+            Case "Activate"
+                Dim activationWizard As ActivationWizard = Gags.ShowActivation(Me, activation, ProductKey)
+                AddHandler activationWizard.FormClosed, AddressOf ActivationFinished
             Case "Install Service Pack 2"
                 Dim wizard As New ServicePackWizard(GagHost.Security, GagHost.Scheduler.Fast) : wizard.Show(Me)
             Case "Security Center"
@@ -594,9 +596,16 @@ Public Class MainWindow
         Next
         Return ProductKeys.Edition(ProductKey) = "Professional"
     End Function
-    Private Sub PersistGags(ByVal sender As Object, ByVal e As EventArgs)
+    Private Sub RefreshTitle()
         Text = "SolidCraft XP " & ProductKeys.Edition(ProductKey)
         If GagHost.Security.ServicePack2 Then Text &= " Service Pack 2"
+        If Not activation.Activated AndAlso activation.DaysLeft(GagHost.Scheduler.Today) = 0 Then Text &= " (Not activated)"
+    End Sub
+    Private Sub ActivationFinished(ByVal sender As Object, ByVal e As FormClosedEventArgs)
+        PersistGags(Me, EventArgs.Empty)
+    End Sub
+    Private Sub PersistGags(ByVal sender As Object, ByVal e As EventArgs)
+        RefreshTitle()
         WriteSettings()
     End Sub
     Private Sub ShowTools(ByVal sender As Object, ByVal e As EventArgs)

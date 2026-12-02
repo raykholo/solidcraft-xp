@@ -4,6 +4,7 @@ Imports System.Threading
 Imports System.Windows.Forms
 Public Module Program
     Public MainShell As MainWindow
+    Public RecoveredPart As PartWindow
     <STAThread()> Public Sub Main()
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException)
         AddHandler Application.ThreadException, AddressOf ThreadFailed
@@ -46,6 +47,7 @@ Public Module Program
         End Try
         If Not MainShell Is Nothing AndAlso Not MainShell.GagHost Is Nothing Then
             MainShell.GagHost.ShowCrash(TryException(failure))
+            RecoveredPart = MainShell.TryPart()
         Else
             Dim dialog As New SolidCraft.AppGags.CrashDialog(detail, True)
             dialog.ShowDialog()
