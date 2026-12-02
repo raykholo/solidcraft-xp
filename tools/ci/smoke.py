@@ -255,7 +255,20 @@ def main():
             click('Cancel')  # Close chat before continuing with document commands.
             click('Close')   # Close the contacts window too.
             menu('File > Send To > CD Drive')
-            contains(say('balloon'),'waiting'); shot('burn-to-cd')
+            # Notifications queue and remain visible for ten seconds. Let the
+            # earlier sign-in and startup messages finish instead of assuming
+            # the CD notification replaces the currently visible balloon.
+            deadline = time.monotonic() + 120
+            while time.monotonic() < deadline:
+                # Keep /FAST scheduled-crash handling and part invariants active
+                # during the wait; a crash dialog pauses the notification timer.
+                cd_balloon = action('balloon')
+                if 'files waiting to be written to the cd' in cd_balloon.lower():
+                    break
+                time.sleep(.2)
+            contains(cd_balloon,'waiting')
+            contains(cd_balloon,'You have files waiting to be written to the CD.')
+            shot('burn-to-cd')
             for button in ('Send Error Report',"Don't Send"):
                 before=say('features'); gag('crash'); shot('crash')
                 click(button); time.sleep(1.5)
