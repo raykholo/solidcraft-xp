@@ -33,9 +33,22 @@ Public Class IsoWriter
   Array.Copy(source, 0, target, offset, source.Length)
  End Sub
  Public Shared Sub Write(ByVal path As String, ByVal label As String, ByVal files As SortedList)
-  If files.Count > 20 Then Throw New ArgumentException("This CD tray holds twenty files.")
+  Dim directorySizes(1) As Integer
+  Dim j, k As Integer
+  For j = 0 To 1
+   Dim used As Integer = 68
+   For k = 0 To files.Count - 1
+    Dim n As Integer = 14
+    If j = 1 Then n = CStr(files.GetKey(k)).Length * 2
+    Dim size As Integer = 33 + n
+    If size Mod 2 <> 0 Then size += 1
+    If used Mod Sector + size > Sector Then used = ((used + Sector - 1) \ Sector) * Sector
+    used += size
+   Next
+   directorySizes(j) = ((used + Sector - 1) \ Sector) * Sector
+  Next
   Dim extents(files.Count - 1) As Integer
-  Dim nextSector As Integer = 25
+  Dim nextSector As Integer = 23 + (directorySizes(0) + directorySizes(1)) \ Sector
   Dim i As Integer
   For i = 0 To files.Count - 1
    Dim name As String = CStr(files.GetKey(i))
@@ -63,8 +76,9 @@ Public Class IsoWriter
    Place(descriptor, 140, BitConverter.GetBytes(tableSector))
    Dim big() As Byte = BitConverter.GetBytes(tableSector + 1)
    Array.Reverse(big) : Place(descriptor, 148, big)
-   Dim dirSector As Integer = 23 + joliet
-   Place(descriptor, 156, Record(New Byte() {0}, dirSector, Sector, True))
+   Dim dirSector As Integer = 23
+   If joliet = 1 Then dirSector += directorySizes(0) \ Sector
+   Place(descriptor, 156, Record(New Byte() {0}, dirSector, directorySizes(joliet), True))
    Dim stamp As Integer
    For stamp = 813 To 880
     descriptor(stamp) = 48
@@ -77,11 +91,11 @@ Public Class IsoWriter
    Place(image, tableSector * Sector, table)
    Array.Reverse(table, 2, 4) : table(6) = 0 : table(7) = 1
    Place(image, (tableSector + 1) * Sector, table)
-   Dim directory(Sector - 1) As Byte
-   Dim rec() As Byte = Record(New Byte() {0}, dirSector, Sector, True)
+   Dim directory(directorySizes(joliet) - 1) As Byte
+   Dim rec() As Byte = Record(New Byte() {0}, dirSector, directorySizes(joliet), True)
    Place(directory, 0, rec)
    Dim offset As Integer = rec.Length
-   rec = Record(New Byte() {1}, dirSector, Sector, True) : Place(directory, offset, rec) : offset += rec.Length
+   rec = Record(New Byte() {1}, dirSector, directorySizes(joliet), True) : Place(directory, offset, rec) : offset += rec.Length
    For i = 0 To files.Count - 1
     Dim name As String = CStr(files.GetKey(i))
     Dim bytes() As Byte
@@ -89,10 +103,10 @@ Public Class IsoWriter
      bytes = Encoding.BigEndianUnicode.GetBytes(name)
     Else
      ' Unique level-1 aliases; Joliet retains the original names.
-     bytes = Encoding.ASCII.GetBytes("FILE" & (i + 1).ToString("0000") & ".DAT;1")
+     bytes = Encoding.ASCII.GetBytes("F" & (i + 1).ToString("0000000") & ".DAT;1")
     End If
     rec = Record(bytes, extents(i), CType(files.GetByIndex(i), Byte()).Length, False)
-    If offset + rec.Length > Sector Then Throw New ArgumentException("The directory is full.")
+    If offset Mod Sector + rec.Length > Sector Then offset = ((offset + Sector - 1) \ Sector) * Sector
     Place(directory, offset, rec) : offset += rec.Length
    Next
    Place(image, dirSector * Sector, directory)

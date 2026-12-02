@@ -39,10 +39,12 @@ Public Class CalvinRules
  Public Const Bracket As String = "It looks like you're designing a bracket. Would you like help?"
  Public Const Letter As String = "It looks like you're writing a letter. Would you like help?"
  Public Const Blocked As String = "To help protect your design, SolidCraft XP blocked this tip. Click here for options..."
+ Public HiddenForSession As Boolean
  Public DisabledTips As New Hashtable()
  Private undos As New Queue()
  Private last As Double = -60
  Public Function Trigger(ByVal action As String, ByVal text As String, ByVal seconds As Double, ByVal firstSketch As Boolean) As String
+  If HiddenForSession Then Return ""
   Dim tip As String = ""
   Select Case action
    Case "rectangle"
@@ -138,6 +140,11 @@ End Class
 Public Class MessengerState
  Public Contacts() As String = {"Calvin the Caliper", "The Bend Table", "Turbo Fillet", "Stability Pack", "SolidCraft 2000"}
  Public Statuses() As String = {"Online", "Busy", "Away", "Appear Offline", "Offline since 2002"}
+ Private incomingSent As Boolean
+ Public Function TakeIncomingNudge() As Boolean
+  If incomingSent Then Return False
+  incomingSent = True : Return True
+ End Function
  Private rng As Random
  Public Sub New(ByVal seed As Integer)
   rng = New Random(seed)

@@ -13,12 +13,24 @@ Public Class SplashWindow
  Public Sub New(ByVal edition As String)
   Text = "SolidCraft XP " & edition : Size = New Size(480, 220)
   Dim label As New Label()
-  label.Text = Text & Environment.NewLine & "Checking for the .NET Framework 1.1..."
+  label.Text = "SolidCraft XP"
+  label.Padding = New Padding(95, 25, 0, 0)
+  AddHandler label.Paint, AddressOf Logo
   label.Font = New Font("Arial", 18, FontStyle.Bold Or FontStyle.Italic)
   label.Dock = DockStyle.Fill
-  If edition = "Home Edition" Then label.ForeColor = Color.Green Else label.ForeColor = Color.DarkOrange
+  label.ForeColor = Color.RoyalBlue
+  Dim editionLabel As New Label() : editionLabel.Text = edition : editionLabel.Font = New Font("Arial", 14)
+  editionLabel.SetBounds(115, 85, 330, 30)
+  If edition = "Home Edition" Then editionLabel.ForeColor = Color.Green Else editionLabel.ForeColor = Color.DarkOrange
+  Dim checking As New Label() : checking.Text = "Checking for the .NET Framework 1.1..." : checking.SetBounds(20, 155, 430, 25)
+  label.Controls.Add(editionLabel) : label.Controls.Add(checking)
   progress.Dock = DockStyle.Bottom : Controls.Add(label) : Controls.Add(progress)
   clock.Interval = 15 : AddHandler clock.Tick, AddressOf Tick : clock.Start()
+ End Sub
+ Private Sub Logo(ByVal sender As Object, ByVal e As PaintEventArgs)
+  e.Graphics.FillPolygon(Brushes.RoyalBlue, New Point() {New Point(15, 65), New Point(45, 40), New Point(75, 65), New Point(45, 90)})
+  e.Graphics.FillPolygon(Brushes.DarkOrange, New Point() {New Point(15, 70), New Point(45, 95), New Point(45, 125), New Point(15, 100)})
+  e.Graphics.FillPolygon(Brushes.YellowGreen, New Point() {New Point(50, 95), New Point(80, 70), New Point(80, 100), New Point(50, 125)})
  End Sub
  Private Sub Tick(ByVal sender As Object, ByVal e As EventArgs)
   progress.Value = Math.Min(100, progress.Value + 1)
@@ -50,6 +62,8 @@ Public Class CalvinWindow
  Public Balloon As New Label()
  Public Animation As String = "Idle"
  Private surface As New LayeredCalvin()
+ Public Event BracketCreated(ByVal recipe As Collections.ArrayList)
+ Public Event DisableForSession As EventHandler
  Public Event SuppressTip As EventHandler
  Private search As New TextBox()
  Private frame As Integer
@@ -58,14 +72,20 @@ Public Class CalvinWindow
   FormBorderStyle = FormBorderStyle.None : TopMost = True
   BackColor = Color.Magenta : TransparencyKey = Color.Magenta : Size = New Size(320, 200)
   Size = New Size(440, 310)
-  Balloon.BackColor = Color.LightYellow : Balloon.SetBounds(100, 10, 330, 100) : Controls.Add(Balloon)
-  Dim help As New Button() : help.Text = "Get help with designing the bracket" : help.SetBounds(100, 115, 330, 28) : Controls.Add(help)
+  Balloon.Font = New Font("Tahoma", 9)
+  Dim outline As New Drawing2D.GraphicsPath()
+  outline.AddArc(0, 0, 16, 16, 180, 90) : outline.AddArc(314, 0, 16, 16, 270, 90)
+  outline.AddArc(314, 84, 16, 16, 0, 90) : outline.AddArc(0, 84, 16, 16, 90, 90) : outline.CloseFigure()
+  Balloon.Region = New Region(outline) : outline.Dispose()
+  Balloon.BackColor = Color.FromArgb(255, 255, 225) : Balloon.SetBounds(100, 10, 330, 100) : Controls.Add(Balloon)
+  Dim help As New Button() : help.ForeColor = Color.Blue : help.Text = "• Get help with designing the bracket" : help.SetBounds(100, 115, 330, 28) : Controls.Add(help)
   AddHandler help.Click, AddressOf BracketHelp
-  Dim dismiss As New Button() : dismiss.Text = "Just design the bracket without help" : dismiss.SetBounds(100, 145, 330, 28) : Controls.Add(dismiss)
+  Dim dismiss As New Button() : dismiss.ForeColor = Color.Blue : dismiss.Text = "• Just design the bracket without help" : dismiss.SetBounds(100, 145, 330, 28) : Controls.Add(dismiss)
   AddHandler dismiss.Click, AddressOf HideCalvin
-  Dim suppress As New Button() : suppress.Text = "Don't show me this tip again" : suppress.SetBounds(100, 175, 330, 28) : Controls.Add(suppress)
+  Dim suppress As New Button() : suppress.ForeColor = Color.Blue : suppress.Text = "• Don't show me this tip again" : suppress.SetBounds(100, 175, 330, 28) : Controls.Add(suppress)
   AddHandler suppress.Click, AddressOf SuppressCurrentTip
-  search.SetBounds(100, 210, 240, 24) : Controls.Add(search)
+  Dim searchLabel As New Label() : searchLabel.Text = "Search" : searchLabel.SetBounds(100, 208, 60, 24) : Controls.Add(searchLabel)
+  search.SetBounds(160, 210, 180, 24) : Controls.Add(search)
   Dim find As New Button() : find.Text = "Search" : find.SetBounds(345, 210, 80, 24) : Controls.Add(find)
   AddHandler find.Click, AddressOf SearchHelp
   Dim menu As New ContextMenu()
@@ -80,7 +100,13 @@ Public Class CalvinWindow
   surface.Location = Location : surface.Show(Me)
  End Sub
  Private Sub BracketHelp(ByVal sender As Object, ByVal e As EventArgs)
-  Dim wizard As New BracketWizard() : wizard.Show(Me)
+  Dim wizard As New BracketWizard()
+  AddHandler wizard.FormClosed, AddressOf BracketFinished
+  wizard.Show(Me)
+ End Sub
+ Private Sub BracketFinished(ByVal sender As Object, ByVal e As FormClosedEventArgs)
+  Dim wizard As BracketWizard = CType(sender, BracketWizard)
+  If Not wizard.Recipe Is Nothing Then RaiseEvent BracketCreated(wizard.Recipe)
  End Sub
  Private Sub SuppressCurrentTip(ByVal sender As Object, ByVal e As EventArgs)
   RaiseEvent SuppressTip(Me, EventArgs.Empty) : HideCalvin(sender, e)
@@ -104,7 +130,17 @@ Public Class CalvinWindow
   surface.Hide() : Hide()
  End Sub
  Private Sub Options(ByVal sender As Object, ByVal e As EventArgs)
-  If MessageBox.Show("Use Calvin?", "Calvin Options", MessageBoxButtons.YesNo) = DialogResult.No Then Hide()
+  Dim optionsDialog As New Form() : optionsDialog.Text = "Calvin Options" : optionsDialog.Size = New Size(260, 150)
+  Dim useCalvin As New CheckBox() : useCalvin.Text = "Use Calvin" : useCalvin.Checked = True : useCalvin.SetBounds(20, 20, 200, 24)
+  Dim ok As New Button() : ok.Text = "OK" : ok.DialogResult = DialogResult.OK : ok.SetBounds(140, 65, 80, 25)
+  optionsDialog.Controls.Add(useCalvin) : optionsDialog.Controls.Add(ok) : optionsDialog.AcceptButton = ok
+  Try
+   If optionsDialog.ShowDialog(Me) = DialogResult.OK And Not useCalvin.Checked Then
+    RaiseEvent DisableForSession(Me, EventArgs.Empty) : HideCalvin(sender, e)
+   End If
+  Finally
+   optionsDialog.Dispose()
+  End Try
  End Sub
  Private Sub AnimateCalvin(ByVal sender As Object, ByVal e As EventArgs)
   Animation = "GetAttention"
@@ -114,6 +150,7 @@ Public Class CalvinWindow
  End Sub
  Protected Overrides Sub OnPaint(ByVal e As PaintEventArgs)
   MyBase.OnPaint(e)
+  e.Graphics.FillPolygon(Brushes.LightYellow, New Point() {New Point(105, 75), New Point(75, 115), New Point(140, 100)})
   Dim jaw As Integer = 25
   If Animation = "Thinking" Or Animation = "GetAttention" Then jaw += (frame Mod 6) * 3
   e.Graphics.FillRectangle(Brushes.Silver, 30, 20, 12, 120)
@@ -192,23 +229,40 @@ Public Class ServicePackWizard
  Private agree As New CheckBox()
  Private progress As New ProgressBar()
  Private clock As New Timer()
+ Private began As DateTime
+ Private duration As Double = 20
+ Private stages(2) As ProgressBar
  Private state As SecurityState
  Public Sub New(ByVal security As SecurityState, ByVal fast As Boolean)
   MyBase.New("SolidCraft XP Service Pack 2", "Permission is granted to use, copy, change and distribute this software. Keep the copyright and permission notice. There is no warranty. The fillets are your responsibility.")
   state = security
   agree.Text = "I Agree" : agree.SetBounds(20, 225, 300, 24) : Controls.Add(agree)
-  progress.SetBounds(20, 255, 460, 18) : Controls.Add(progress)
+  Dim i As Integer
+  For i = 0 To 2
+   stages(i) = New ProgressBar() : stages(i).SetBounds(20, 210 + i * 22, 460, 18) : stages(i).Visible = False : Controls.Add(stages(i))
+  Next
   clock.Interval = 200
-  If fast Then clock.Interval = 4
+  If fast Then clock.Interval = 4 : duration = 0.4
   AddHandler NextButton.Click, AddressOf Install
   AddHandler clock.Tick, AddressOf Tick
  End Sub
  Private Sub Install(ByVal sender As Object, ByVal e As EventArgs)
   If state.ServicePack2 Then Close() : Return
-  If agree.Checked Then NextButton.Enabled = False : clock.Start()
+  If agree.Checked Then
+   agree.Hide() : NextButton.Enabled = False
+   Dim bar As ProgressBar
+   For Each bar In stages
+    bar.Show()
+   Next
+   began = DateTime.UtcNow : clock.Start()
+  End If
  End Sub
  Private Sub Tick(ByVal sender As Object, ByVal e As EventArgs)
-  progress.Value += 1
+  progress.Value = Math.Min(100, CInt((DateTime.UtcNow - began).TotalSeconds * 100 / duration))
+  Dim i As Integer
+  For i = 0 To 2
+   stages(i).Value = Math.Max(0, Math.Min(100, progress.Value * 3 - i * 100))
+  Next
   If progress.Value < 33 Then
    Body.Text = "Backing up files"
   ElseIf progress.Value < 66 Then
@@ -231,12 +285,40 @@ Public Class CdWritingWizard
  Inherits GagDialog
  Private folder As String
  Private nameBox As New TextBox()
+ Private closeAfter As New CheckBox()
+ Private clock As New Timer()
+ Private phase As Integer
+ Private progress As New ProgressBar()
  Public Sub New(ByVal stagingFolder As String)
   MyBase.New("CD Writing Wizard", "Name this CD. The files will be written to a disc image.")
   folder = stagingFolder
   nameBox.Text = DateTime.Today.ToString("MMM dd yyyy", System.Globalization.CultureInfo.InvariantCulture)
   nameBox.SetBounds(20, 160, 450, 24) : Controls.Add(nameBox)
-  AddHandler NextButton.Click, AddressOf WriteCd
+  closeAfter.Text = "Close the wizard after the files have been written" : closeAfter.SetBounds(20, 200, 460, 24) : Controls.Add(closeAfter)
+  progress.SetBounds(20, 250, 460, 18) : Controls.Add(progress)
+  clock.Interval = 50 : AddHandler clock.Tick, AddressOf Spin
+  AddHandler NextButton.Click, AddressOf BeginWrite
+ End Sub
+ Private Sub BeginWrite(ByVal sender As Object, ByVal e As EventArgs)
+  If nameBox.Text.Trim() = "" Or nameBox.Text.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 Then Return
+  nameBox.Hide() : closeAfter.Hide() : NextButton.Enabled = False : Body.Text = "Adding data files to the CD image" : clock.Start()
+ End Sub
+ Private Sub Spin(ByVal sender As Object, ByVal e As EventArgs)
+  phase += 1 : progress.Value = Math.Min(100, phase * 5) : Invalidate()
+  If phase = 10 Then Body.Text = "Writing the data files to the CD"
+  If phase = 20 Then clock.Stop() : WriteCd(sender, e)
+ End Sub
+ Protected Overrides Sub OnPaint(ByVal e As PaintEventArgs)
+  MyBase.OnPaint(e)
+  If phase > 0 Then
+   e.Graphics.FillEllipse(Brushes.Silver, 200, 140, 80, 80)
+   e.Graphics.DrawArc(Pens.RoyalBlue, 205, 145, 70, 70, phase * 30, 220)
+   e.Graphics.FillEllipse(Brushes.White, 233, 173, 14, 14)
+  End If
+ End Sub
+ Protected Overrides Sub Dispose(ByVal disposing As Boolean)
+  If disposing Then clock.Dispose()
+  MyBase.Dispose(disposing)
  End Sub
  Private Sub WriteCd(ByVal sender As Object, ByVal e As EventArgs)
   If nameBox.Text.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 Or nameBox.Text.Trim() = "" Then Return
@@ -258,6 +340,7 @@ Public Class CdWritingWizard
   Next
   Body.Text = "The files have been written, and deleted from the folder. That's how it worked."
   NextButton.Enabled = False
+  If closeAfter.Checked Then Close()
  End Sub
 End Class
 

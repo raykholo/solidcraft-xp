@@ -43,6 +43,12 @@ Module Tests
    Check(rules.Trigger("rename", "Part,", 61, False) = CalvinRules.Letter, "letter trigger")
    rules.Trigger("undo", "", 125, False) : rules.Trigger("undo", "", 127, False)
    Check(rules.Trigger("undo", "", 130, False).StartsWith("Having trouble"), "undo trigger")
+   rules.HiddenForSession = True
+   Check(rules.Trigger("rectangle", "", 300, True) = "", "session hidden")
+   Dim restartedRules As New CalvinRules()
+   Check(restartedRules.Trigger("rectangle", "", 0, True) = CalvinRules.Bracket, "restart restores Calvin")
+   Dim incoming As New MessengerState(1)
+   Check(incoming.TakeIncomingNudge() And Not incoming.TakeIncomingNudge(), "one incoming nudge")
    Dim q As New BalloonQueue()
    q.Add("one") : q.Add("two") : q.Tick(0)
    Check(q.Current = "one", "balloon first") : q.Tick(10)
@@ -53,6 +59,16 @@ Module Tests
    Check(Not security.NeedsAlert(7), "firewall unblock")
    security.InstallUpdate() : security.InstallUpdate()
    Check(security.InstalledUpdates.Count = 1 And security.Colour() = "Red", "updates")
+   Dim settingsText As New StringWriter()
+   Dim writer As New System.Xml.XmlTextWriter(settingsText)
+   GagSettings.Write(writer, security, rules) : writer.Flush()
+   Dim document As New System.Xml.XmlDocument() : document.LoadXml(settingsText.ToString())
+   Dim restoredSecurity As New SecurityState()
+   Dim restoredRules As New CalvinRules()
+   GagSettings.Read(document.DocumentElement, restoredSecurity, restoredRules)
+   Check(Not restoredRules.HiddenForSession, "hidden state is run only")
+   Check(restoredSecurity.InstalledUpdates.Count = 1, "installed update survives restart")
+   writer.Close()
    Check(SecurityState.ScanReport(2, 1, 3).IndexOf("2 open edges") >= 0, "scan counts")
    Check(GagText.AutoRecoverName("a/b") = "AutoRecover of a_b.scxp", "recover name")
    Dim recipe As ArrayList = BracketRecipe.Create(40, 30, 4, 2)
@@ -89,6 +105,33 @@ Module Tests
     offset += image(offset)
    End While
    Check(found = 2, "ISO file count")
+   Dim many As New SortedList()
+   Dim index As Integer
+   For index = 1 To 150
+    many.Add("long original part name " & index.ToString("000") & ".scxp", New Byte() {CByte(index)})
+   Next
+   IsoWriter.Write(".lane/many.iso", "MANY", many)
+   image = File.ReadAllBytes(".lane/many.iso")
+   root = BitConverter.ToInt32(image, 17 * 2048 + 158) * 2048
+   Dim endRoot As Integer = root + BitConverter.ToInt32(image, 17 * 2048 + 166)
+   offset = root : found = 0
+   While offset < endRoot
+    If image(offset) = 0 Then
+     offset = ((offset \ 2048) + 1) * 2048
+    Else
+     Dim n As Integer = image(offset + 32)
+     Check(offset Mod 2048 + image(offset) <= 2048, "record sector boundary")
+     If n > 1 Then
+      Dim name As String = Encoding.BigEndianUnicode.GetString(image, offset + 33, n)
+      Check(many.ContainsKey(name), "many Joliet name")
+      Dim extent As Integer = BitConverter.ToInt32(image, offset + 2) * 2048
+      Check(image(extent) = CType(many(name), Byte())(0), "many bytes")
+      found += 1
+     End If
+     offset += image(offset)
+    End If
+   End While
+   Check(found = 150, "multi-sector directory")
    Console.WriteLine("Tests run: " & count & ", Failures: 0")
   Catch ex As Exception
    Console.WriteLine("Tests run: " & count & ", Failures: 1: " & ex.ToString())
