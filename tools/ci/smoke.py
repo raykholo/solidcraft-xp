@@ -189,8 +189,23 @@ def main():
             assert before != hidden, 'Toolbar did not hide buttons'
             menu('View > Toolbars > Show all buttons')
             assert say('look') != hidden
+            recover = Path(os.environ['APPDATA'])/'SolidCraft XP/AutoRecover'
+            old_recovery = {f: f.stat().st_mtime_ns for f in recover.glob('*.scxp')}
+            active_features = say('features')
             gag('autorecover')
+            # This UI-thread query also waits for the acknowledged save action.
+            contains(say('balloon'),'Your part has been saved.')
             contains(say('look'),'saved')
+            saved = [f for f in recover.glob('*.scxp')
+                     if old_recovery.get(f) != f.stat().st_mtime_ns]
+            assert saved, 'Forced AutoRecover did not write a recovery part'
+            import xml.etree.ElementTree as ET
+            expected_features = [(int(line.split(' ', 1)[0]), line.split(' ', 1)[1])
+                                 for line in active_features.splitlines() if line.strip()]
+            recovered_features = [[(int(node.attrib['kind']), node.attrib['name'])
+                                   for node in ET.parse(f).getroot().findall('{urn:solidcraft-xp:part:1}feature')]
+                                  for f in saved]
+            assert expected_features in recovered_features, (expected_features, recovered_features)
             menu('Help > Activate SolidCraft XP')
             click("Yes, let's activate SolidCraft over the Internet now")
             click('Next'); time.sleep(3.5)

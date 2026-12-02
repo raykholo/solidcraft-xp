@@ -555,7 +555,11 @@ Public Class MainWindow
             Case "cd" : Execute("CD Drive")
             Case "help" : Execute("Help and Support")
             Case "tour" : Execute("Tour")
-            Case "recover", "autorecover" : RecoverPart(Me, EventArgs.Empty)
+            Case "recover", "autorecover"
+                If TryPart() Is Nothing Then Throw New InvalidOperationException("No active part to recover")
+                RecoverPart(Me, EventArgs.Empty)
+                ' Confirm only after the real recovery write succeeds.
+                GagHost.ForceBalloon("Your part has been saved.")
             Case "information", "infobar"
                 Dim information As New InformationBar() : Controls.Add(information) : information.BringToFront()
             Case Else : Throw New ArgumentException("Unknown gag: " & name)
