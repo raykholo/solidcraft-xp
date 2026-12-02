@@ -343,7 +343,16 @@ def main():
             click('Close')
             menu('Design > Display Properties'); shot('display-properties')
             for theme in ('Olive','Silver','SolidCraft Classic','Meadow Blue'):
-                click(theme); click('Apply'); contains(say('look'),theme)
+                click(theme); click('Apply')
+                # Confirm the applied shell theme, not only the combo selection.
+                assert say('theme') == theme, 'Theme was not applied: '+theme
+                deadline = time.monotonic() + 5
+                while time.monotonic() < deadline:
+                    display_page = say('look')
+                    if theme.lower() in display_page.lower():
+                        break
+                    time.sleep(.1)
+                contains(display_page,theme)
             click('OK')
             connections = subprocess.check_output(['netstat','-ano','-n'],text=True)
             for line in connections.splitlines():

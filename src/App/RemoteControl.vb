@@ -29,6 +29,13 @@ Public Class RemoteControl
         Next
         description = current
     End Sub
+    Private Sub SnapshotDescription(ByVal request As Request)
+        Try
+            CaptureDescription()
+        Finally
+            request.Started.Set()
+        End Try
+    End Sub
     Private offer As String = "New"
     Private waitUntil As DateTime = DateTime.MinValue
     Private Declare Function SetCursorPos Lib "user32.dll" (ByVal x As Integer, ByVal y As Integer) As Boolean
@@ -144,6 +151,12 @@ Public Class RemoteControl
                 Reply(host.GagHost.StartupComplete.ToString()) : Return
             End If
             If line = "look" Then
+                ' Acknowledged clicks can still be repainting while the timer's
+                ' cached description contains the previous selection. Queue this
+                ' snapshot after those actions; retain a bounded native-dialog fallback.
+                Dim snapshot As New Request()
+                host.BeginInvoke(New LineHandler(AddressOf SnapshotDescription), New Object() {snapshot})
+                snapshot.Started.WaitOne(250, False)
                 Reply(NativeWindows("", True) & description) : Return
             End If
             If line = "yes" Or line = "no" Or line = "ok" Or line = "click OK" Then
@@ -193,6 +206,8 @@ Public Class RemoteControl
                 answer = host.GagHost.CalvinCooldown().ToString("R", Globalization.CultureInfo.InvariantCulture)
             ElseIf line = "calvin" Then
                 answer = host.GagHost.Calvin.Animation & vbLf & host.GagHost.Calvin.Balloon.Text
+            ElseIf line = "theme" Then
+                answer = SkinForm.Theme
             ElseIf line = "tray" Then
                 answer = host.GagHost.Balloons.TrayText
             ElseIf line = "gl" Then
