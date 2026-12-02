@@ -122,3 +122,13 @@ Release publication requires owner review; a tag prepares a candidate.
 MIT. See LICENSE and NOTICE. SolidCraft 2000 and 98 code is ported with the
 same licence. Setup is compiled with Inno Setup, which is distributed under
 its own licence and is not part of this repository.
+
+## Editions
+
+Product keys continue to select Home or Professional: a first group starting
+with H selects Home; other valid keys select Professional. In 1.1, /MEDIA is
+available in every edition. It opens Media Center full-screen, with My Parts,
+Rotate and a Slideshow that orbits each part for ten seconds. Parts come from
+the samples folder and My Documents/SolidCraft XP. Thumbnails use the shared
+view’s off-screen GDI fallback. Use arrows and Enter, Backspace to go back,
+and Esc to return to the desktop program without changing its document.

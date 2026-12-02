@@ -10,10 +10,21 @@ Public Module Program
         AddHandler AppDomain.CurrentDomain.UnhandledException, AddressOf DomainFailed
         Try
             MainShell = New MainWindow()
+            AddHandler MainShell.Shown, AddressOf OpenMedia
             Application.Run(MainShell)
         Catch ex As Exception
             ReportException(ex)
         End Try
+    End Sub
+
+    Private Sub OpenMedia(ByVal sender As Object, ByVal e As EventArgs)
+        Dim argument As String
+        For Each argument In Environment.GetCommandLineArgs()
+        If String.Compare(argument, "/MEDIA", True) = 0 Then
+            Dim window As New MediaWindow()
+            window.Show(MainShell)
+        End If
+        Next
     End Sub
 
     Private Sub ThreadFailed(ByVal sender As Object, ByVal e As ThreadExceptionEventArgs)

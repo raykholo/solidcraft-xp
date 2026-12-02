@@ -50,6 +50,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('exe',type=Path)
     parser.add_argument('out',type=Path,nargs='?',default=Path('shots'))
+    parser.add_argument('--media', action='store_true', help='Check keyboard Media Center navigation')
     parser.add_argument('--full', action='store_true', help='Include lane D gag acceptance checks')
     args = parser.parse_args()
     from PIL import ImageGrab, Image
@@ -57,7 +58,9 @@ def main():
     root = Path(__file__).resolve().parents[2]
     exe = args.exe.resolve()
     with (args.out/'remote.log').open('w',encoding='utf-8') as log:
-        p = subprocess.Popen([str(exe),'/REMOTE','/FAST','/GAGS:ALL'])
+        command = [str(exe), '/REMOTE', '/FAST']
+        command += ['/MEDIA'] if args.media else ['/GAGS:ALL']
+        p = subprocess.Popen(command)
         r = None
         try:
             r = Remote(log)
@@ -121,6 +124,38 @@ def main():
                     time.sleep(.1)
                 raise AssertionError('Part did not open: '+str(path)+'\n'+say('look'))
             dismiss_startup()
+            if args.media:
+                contains(say('media'), 'Media: Start')
+                say('key enter')
+                contains(say('media'), 'Media: My Parts')
+                say('key right')
+                say('key down')
+                say('key enter')
+                contains(say('media'), 'Media: Rotate')
+                shot('media-rotate')
+                say('key left')
+                say('key backspace')
+                contains(say('media'), 'Media: My Parts')
+                say('key backspace')
+                say('key down')
+                say('key enter')
+                contains(say('media'), 'Media: Rotate')
+                say('key backspace')
+                say('key backspace')
+                say('key down')
+                say('key down')
+                say('key enter')
+                contains(say('media'), 'Media: Slideshow')
+                before = say('media')
+                time.sleep(10.2)
+                after = say('media')
+                assert before != after, (before, after)
+                shot('media-slideshow')
+                say('key backspace')
+                contains(say('media'), 'Media: Start')
+                say('key esc')
+                contains(say('media'), 'Media: desktop')
+                return
             contains(say('look'), 'SolidCraft XP')
             shot('splash')
             # Expected fixture syntax: filename (spaces allowed), whitespace, volume.
