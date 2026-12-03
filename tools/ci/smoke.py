@@ -89,7 +89,7 @@ def main():
                         (args.out/'crash-details.txt').write_text(report, encoding='utf-8')
                         assert report.startswith('Crash kind: scheduled'), 'Unexpected application exception:\n'+report
                         before = say('features')
-                        click("Don't Send")
+                        click("Keep It")
                         assert say('features') == before, 'Scheduled crash changed part'
                         continue
                     if status == 'ready':
@@ -429,7 +429,32 @@ def main():
             contains(cd_balloon,'waiting')
             contains(cd_balloon,'You have files waiting to be written to the CD.')
             shot('burn-to-cd')
-            for button in ('Send Error Report',"Don't Send"):
+            openpart(root/'tests/fixtures/trails.scxp')
+            original_volume = float(say('volume'))
+            original_title = say('title')
+            gag('trails')
+            assert say('busy') == 'True'
+            assert say('title').endswith('(Thinking very hard)')
+            say('partdrag 300 0 30')
+            assert int(say('trails')) >= 10
+            say('busyclose')
+            time.sleep(.2)
+            look = say('look')
+            contains(look, 'SolidCraft XP is still working on that fillet.')
+            contains(look, "It might finish in a moment. It might finish next week. If you close it now, the fillet and anything you haven't saved go with it.")
+            for forbidden in ('End Program', 'Not Responding', 'Microsoft'):
+                assert forbidden.lower() not in look.lower(), look
+            click('Wait for It')
+            assert say('busy') == 'True'
+            deadline = time.monotonic() + 30
+            while say('busy') == 'True':
+                assert time.monotonic() < deadline
+                time.sleep(.1)
+            assert say('trails') == '0'
+            assert say('title') == original_title
+            contains(say('features'), 'Fillet')
+            assert float(say('volume')) != original_volume
+            for button in ('Send Report',"Keep It"):
                 before=say('features'); gag('crash'); shot('crash')
                 click(button); time.sleep(1.5)
                 assert say('features') == before, 'Crash gag changed part'
@@ -559,7 +584,7 @@ def main():
             try: say('crash real')
             except (OSError, RuntimeError): pass
             contains(say('crashinfo'), 'Crash kind: real')
-            click("Don't Send")
+            click("Keep It")
             p.wait(timeout=30)
             saved = [f for f in recover.glob('*') if old.get(f) != f.stat().st_mtime_ns]
             assert saved, 'Real crash wrote no AutoRecover part'

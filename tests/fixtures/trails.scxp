@@ -1,0 +1,1 @@
+<?xml version="1.0"?><part xmlns="urn:solidcraft-xp:part:1" version="1" title="Hard Fillet" edition="Professional"><feature kind="1" name="Sketch1" p1="40" p2="30"/><feature kind="3" name="Extrude1" p1="20" ref="1"/></part>

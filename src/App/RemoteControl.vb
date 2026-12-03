@@ -198,7 +198,14 @@ Public Class RemoteControl
         Try
             ' Reply before opening a modal dialog so the next command can close it.
             Dim answer As String = "ok"
-            If line = "ready" Then
+            If line = "busy" Then
+                answer = (Not host.TryPart() Is Nothing AndAlso host.TryPart().Busy).ToString()
+            ElseIf line = "trails" Then
+                answer = "0"
+                If Not host.TryPart() Is Nothing AndAlso host.TryPart().Busy Then answer = host.TryPart().Trails.Count.ToString()
+            ElseIf line = "title" Then
+                answer = host.Text
+            ElseIf line = "ready" Then
                 answer = (host.GagHost.StartupComplete AndAlso Not Gl.UiBusy).ToString()
             ElseIf line = "media" Then
                 answer = "Media: desktop"
@@ -296,7 +303,7 @@ Public Class RemoteControl
             ElseIf line = "volume" Then
                 If host.TryPart() Is Nothing Then Throw New InvalidOperationException("No active part")
                 answer = "0"
-                If Not host.TryPart() Is Nothing Then answer = MeshCheck.Volume(Builder.Build(host.TryPart().Model).Mesh).ToString("R", Globalization.CultureInfo.InvariantCulture)
+                If Not host.TryPart() Is Nothing Then answer = MeshCheck.Volume(host.TryPart().Result.Mesh).ToString("R", Globalization.CultureInfo.InvariantCulture)
             ElseIf line = "lan on" Then
                 host.NetworkMessenger.Start()
             ElseIf line = "lan off" Then
@@ -311,7 +318,7 @@ Public Class RemoteControl
                 answer = ""
                 Dim p As PartWindow = host.TryPart()
                 If Not p Is Nothing Then
-                    Dim result As BuildResult = Builder.Build(p.Model)
+                    Dim result As BuildResult = p.Result
                     Dim index As Integer = 0
                     Dim f As Feature
                     For Each f In p.Model.Features
@@ -336,6 +343,28 @@ Public Class RemoteControl
                 waitUntil = DateTime.UtcNow.AddMilliseconds(Double.Parse(line.Substring(5), Globalization.CultureInfo.InvariantCulture))
                 pending = "_waitdone" & vbLf & pending
                 Return
+            End If
+            If line = "gag trails" Then
+                Dim p As PartWindow = host.TryPart(), f As New Feature(), i As Integer
+                If p Is Nothing OrElse p.Busy Then Throw New InvalidOperationException("Open an idle part first.")
+                For i = 0 To p.Model.Count - 1
+                    If CType(p.Model.Features(i), Feature).Kind = 3 Then f.Ref = i + 1
+                Next
+                If f.Ref = 0 Then Throw New InvalidOperationException("Open an extruded part first.")
+                f.Kind = 6 : f.Name = "Fillet" & (p.Model.Count + 1) : f.P1 = 1
+                p.StartFillet(f) : Reply("ok") : Return
+            End If
+            If line.StartsWith("partdrag ") Then
+                Dim v() As String = line.Substring(9).Split(" "c), p As PartWindow = host.TryPart()
+                Dim origin As Point = p.Location, i As Integer, steps As Integer = Integer.Parse(v(2))
+                If steps < 1 Or steps > 200 Then Throw New ArgumentException("Steps must be 1..200.")
+                For i = 1 To steps
+                    p.Location = New Point(origin.X + Integer.Parse(v(0)) * i \ steps, origin.Y + Integer.Parse(v(1)) * i \ steps)
+                Next
+                Reply("ok") : Return
+            End If
+            If line = "busyclose" Then
+                Reply("ok") : host.TryPart().ConfirmBusyClose() : Return
             End If
             If line.StartsWith("gag ") Then
                 Dim name As String = line.Substring(4).ToLowerInvariant()

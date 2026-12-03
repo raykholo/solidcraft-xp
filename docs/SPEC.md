@@ -59,7 +59,7 @@ Contents:
    - No sockets except the remote control on 127.0.0.1 (section 10), and only
      when started with `/REMOTE`.
    - No HTTP, no DNS, no telemetry. "Activate over the Internet", "Automatic
-     Updates", "Send Error Report" and Messenger are all local theatre.
+     Updates", "Send Report" and Messenger are all local theatre.
    - Test (`tests/NoNetworkTest`):
      - Starts the app with every gag forced on (`/GAGS:ALL /FAST`).
      - Drives each gag through the remote control.
@@ -895,19 +895,11 @@ Calvin is an original character: a cartoon vernier caliper.
 - Every ~30 minutes of use, seeded (every 30 s with `/FAST
   /GAGS:CRASH`), and never during a modal dialog or a rebuild.
 - **The dialog:**
-  - a blue banner: "SolidCraft XP has encountered a problem and needs to
-    close. We are sorry for the inconvenience."
-  - "If you were in the middle of something, the information you were
-    working on might be lost." Then: "Please tell SolidCraft about this
-    problem. We have created an error report that you can send to help us
-    improve SolidCraft XP. We will treat this report as confidential and
-    anonymous."
-  - A link "To see what data this error report contains, click here." It
-    shows the Error signature: AppName: solidcraftxp.exe, AppVer: 1.0.0.0,
-    ModName: fillet.dll, ModVer: 1.0.0.0, Offset: 0000beef. Plus a
-    technical-information box: a real stack trace of the timer that showed
-    the dialog.
-  - Buttons: **Send Error Report** / **Don't Send**.
+  - Header: "SolidCraft XP tripped over a fillet and has to sit down. Sorry about that."
+  - Body: "Anything you hadn't saved may have rolled under the desk."
+    Then: "SolidCraft wrote down what happened in a Problem Report. You can send it to us or keep it. We'll read it carefully, nod, and keep it to ourselves."
+  - Link: "What's in the Problem Report?" opens the existing signature and technical details.
+  - Buttons: **Send Report** / **Keep It**.
 - **Both buttons close the dialog and do nothing else.**
   - Send shows "Sending..." for 1 s, then "Thank you".
   - Nothing is sent, and the program keeps running. The part is untouched,
@@ -1118,3 +1110,16 @@ Also decided here:
   remote control.
 - **Runtime target:** `net48`, not a literal 1.1 runtime, which no current
   Windows has. Section 2's subset keeps the code honestly 2003.
+
+### Window trails
+
+Four or more selected fillet edges stage an eight-second busy period. Any
+other fillet still computing after two seconds enters the same state. Work
+runs on a thread; the UI remains responsive. The MDI client replays captured
+frames behind the moving part and clears them at completion. The close box
+offers Wait for It (default) and Close Anyway, using our own text.
+
+Remote: `gag trails` starts an all-four-top-edge radius-1 fillet on the open
+extrude; `busy` returns True/False; `partdrag dx dy steps` moves the child;
+`trails` counts retained copies; `title` returns the main caption;
+`busyclose` invokes the same confirmation as the skinned close box.

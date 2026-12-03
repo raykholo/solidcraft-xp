@@ -21,12 +21,13 @@ def main():
     scenes = [('splash', 'gag splash'), ('main-meadow', None),
               ('calvin-bracket', 'gag calvin'), ('activation', 'gag activation'),
               ('security-center', 'gag security'), ('crash', 'gag crash'),
-              ('burn-to-cd', 'gag cd'),
+              ('burn-to-cd', 'gag cd'), ('window-trails', 'gag trails'),
+              ('still-working', 'gag trails'),
               ('display-properties', 'menu Design > Display Properties')]
     with (args.out / 'remote.log').open('w', encoding='utf-8') as log:
         for name, command in scenes:
             process = subprocess.Popen([str(args.exe.resolve()), '/REMOTE', '/GAGS:' + ('CALVIN' if name == 'calvin-bracket' else 'NONE'), '/DATE:2026-12-02',
-                                        str(sample)], creationflags=subprocess.CREATE_NO_WINDOW)
+                                        str(sample if name not in ('window-trails', 'still-working') else Path(__file__).resolve().parents[2]/'tests/fixtures/trails.scxp')], creationflags=subprocess.CREATE_NO_WINDOW)
             remote = None
             try:
                 remote = Remote(log)
@@ -54,6 +55,10 @@ def main():
                 time.sleep(.5)
                 if command:
                     remote.say(command)
+                if name in ('window-trails', 'still-working'):
+                    remote.say('partdrag 300 0 30')
+                    if name == 'still-working':
+                        remote.say('busyclose')
                 if name == 'burn-to-cd':
                     deadline = time.monotonic() + 120
                     while True:
@@ -68,8 +73,8 @@ def main():
                 time.sleep(.35)
                 # EnumWindows returns topmost first: dialogs get their own HWND.
                 # Main scenes copy the composited screen; dialogs use PrintWindow.
-                target = hwnd if name in ('main-meadow', 'calvin-bracket', 'burn-to-cd') else windows(process.pid)[0]
-                shot(args.out, name, target, companions=(name in ('main-meadow', 'calvin-bracket', 'burn-to-cd')))
+                target = hwnd if name in ('main-meadow', 'calvin-bracket', 'burn-to-cd', 'window-trails') else windows(process.pid)[0]
+                shot(args.out, name, target, companions=(name in ('main-meadow', 'calvin-bracket', 'burn-to-cd', 'window-trails')))
             finally:
                 if remote:
                     remote.close()

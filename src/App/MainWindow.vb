@@ -311,6 +311,8 @@ Public Class MainWindow
         Execute(CStr(e.Button.Tag))
     End Sub
     Public Sub Execute(ByVal command As String)
+        Dim thinking As PartWindow = TryPart()
+        If Not thinking Is Nothing AndAlso thinking.Busy AndAlso command <> "Exit" Then Return
         If Not Usage.ContainsKey(command) Then Usage(command) = 0
         Usage(command) = CInt(Usage(command)) + 1
         sessionUsage(command) = True
@@ -427,7 +429,11 @@ Public Class MainWindow
                             MessageBox.Show(Me, "A part may have at most 64 features.") : Return
                         End If
                         p.Remember()
-                        p.Model.Features.Add(f) : p.Dirty = True : p.RefreshPart()
+                        If kind = 6 Then
+                            p.StartFillet(f)
+                        Else
+                            p.Model.Features.Add(f) : p.Dirty = True : p.RefreshPart()
+                        End If
                         GagHost.TriggerCalvin(command.ToLowerInvariant(), f.Name, kind = 1 And p.Model.Count = 1)
                     End If
                 End If
@@ -767,6 +773,11 @@ Public Class MainWindow
         d.AppendChild(root) : d.Save(Path.Combine(settingsPath, "settings.xml"))
     End Sub
     Private Sub OnClosingSettings(ByVal sender As Object, ByVal e As FormClosingEventArgs)
+        Dim busyPart As PartWindow = TryPart()
+        If Not busyPart Is Nothing AndAlso busyPart.Busy Then
+            e.Cancel = Not busyPart.ConfirmBusyClose()
+            If e.Cancel Then Return
+        End If
         Application.RemoveMessageFilter(Me)
         GagHost.Dispose()
         WriteSettings()

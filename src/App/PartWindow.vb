@@ -74,7 +74,8 @@ Public Class PartWindow
         If disposing AndAlso Not fallbackTip Is Nothing Then fallbackTip.Dispose()
         MyBase.Dispose(disposing)
     End Sub
-    Public Sub RefreshPart()
+    Public Sub RefreshPart(Optional ByVal ready As BuildResult = Nothing)
+        If Busy Then Return
         Text = Model.Title : Tree.Nodes.Clear()
         Dim f As Feature
         For Each f In Model.Features
@@ -86,7 +87,11 @@ Public Class PartWindow
         If Not MdiParent Is Nothing Then controller = CType(MdiParent, MainWindow).GagHost
         If Not controller Is Nothing Then controller.Rebuilding = True
         Try
-            Result = Builder.Build(Model)
+            If ready Is Nothing Then
+                Result = Builder.Build(Model)
+            Else
+                Result = ready
+            End If
         Finally
             If Not controller Is Nothing Then controller.Rebuilding = False
         End Try
@@ -102,8 +107,100 @@ Public Class PartWindow
             End If
         Next
     End Sub
+    Public Busy As Boolean
+    Public Trails As TrailCanvas
+    Private workTimer As New Timer()
+    Private worker As System.Threading.Thread
+    Private computed As BuildResult
+    Private failure As Exception
+    Private started As DateTime
+    Private normalTitle As String
+    Private frozen As PictureBox
+    Private lastPosition As Point
+    Public Sub StartFillet(ByVal feature As Feature)
+        If Busy Then Return
+        Remember()
+        Model.Features.Add(feature) : Dirty = True
+        started = DateTime.UtcNow
+        computed = Nothing : failure = Nothing
+        Dim edges As Integer = 0, bit As Integer
+        For bit = 0 To 3
+            If (CInt(feature.R1) And (1 << bit)) = 0 Then edges += 1
+            If (CInt(feature.R2) And (1 << bit)) <> 0 Then edges += 1
+        Next
+        If edges >= 4 Then BeginThinking()
+        CType(MdiParent, MainWindow).GagHost.Rebuilding = True
+        worker = New System.Threading.Thread(AddressOf ComputeFillet)
+        worker.IsBackground = True : worker.Start()
+        workTimer.Interval = 50
+        AddHandler workTimer.Tick, AddressOf CheckFillet
+        workTimer.Start()
+    End Sub
+    Private Sub ComputeFillet()
+        Try
+            computed = Builder.Build(Model)
+        Catch ex As Exception
+            failure = ex
+        End Try
+    End Sub
+    Private Sub BeginThinking()
+        WindowState = FormWindowState.Normal
+        Busy = True
+        Dim host As MainWindow = CType(MdiParent, MainWindow)
+        normalTitle = host.Text
+        host.Text = "SolidCraft XP Professional - [" & Model.Title & "] (Thinking very hard)"
+        Dim frame As New Bitmap(Width, Height)
+        Dim g As Graphics = Graphics.FromImage(frame)
+        g.CopyFromScreen(PointToScreen(Point.Empty), Point.Empty, frame.Size) : g.Dispose()
+        Trails = New TrailCanvas(Me, frame)
+        frozen = New PictureBox() : frozen.Image = frame.Clone(ViewControl.Bounds, frame.PixelFormat)
+        frozen.SetBounds(ViewControl.Left, ViewControl.Top, ViewControl.Width, ViewControl.Height)
+        frozen.SizeMode = PictureBoxSizeMode.StretchImage
+        Controls.Add(frozen) : frozen.BringToFront()
+        Cursor = Cursors.WaitCursor
+        lastPosition = Location
+    End Sub
+    Protected Overrides Sub OnLocationChanged(ByVal e As EventArgs)
+        If Busy AndAlso Not Trails Is Nothing Then
+            If Math.Abs(Left - lastPosition.X) + Math.Abs(Top - lastPosition.Y) >= 4 Then
+                Trails.AddCopy(lastPosition) : lastPosition = Location
+            End If
+        End If
+        MyBase.OnLocationChanged(e)
+    End Sub
+    Private Sub CheckFillet(ByVal sender As Object, ByVal e As EventArgs)
+        If Not Busy AndAlso (DateTime.UtcNow - started).TotalSeconds >= 2 Then BeginThinking()
+        If worker.IsAlive Then Return
+        If Busy AndAlso (DateTime.UtcNow - started).TotalSeconds < 8 Then Return
+        workTimer.Stop() : RemoveHandler workTimer.Tick, AddressOf CheckFillet
+        If Busy Then
+            Busy = False : frozen.Image.Dispose() : frozen.Dispose() : Trails.Dispose()
+            CType(MdiParent, MainWindow).Text = normalTitle
+            Cursor = Cursors.Default
+        End If
+        CType(MdiParent, MainWindow).GagHost.Rebuilding = False
+        RefreshPart(computed)
+        If Not failure Is Nothing Then MessageBox.Show(Me, failure.Message, "SolidCraft XP")
+    End Sub
+    Public Function ConfirmBusyClose() As Boolean
+        If Not Busy Then Return True
+        Dim dialog As New Form(), text As New Label(), wait As New Button(), closeNow As New Button()
+        dialog.Text = "SolidCraft XP" : dialog.ClientSize = New Size(540, 190)
+        dialog.StartPosition = FormStartPosition.CenterParent
+        text.Text = "SolidCraft XP is still working on that fillet." & vbCrLf & vbCrLf & "It might finish in a moment. It might finish next week. If you close it now, the fillet and anything you haven't saved go with it."
+        text.SetBounds(20, 20, 500, 110)
+        wait.Text = "Wait for It" : wait.DialogResult = DialogResult.Cancel : wait.SetBounds(270, 145, 115, 28)
+        closeNow.Text = "Close Anyway" : closeNow.DialogResult = DialogResult.OK : closeNow.SetBounds(395, 145, 125, 28)
+        dialog.Controls.Add(text) : dialog.Controls.Add(wait) : dialog.Controls.Add(closeNow)
+        dialog.AcceptButton = wait : dialog.CancelButton = wait
+        Dim answer As DialogResult = dialog.ShowDialog(Me)
+        dialog.Dispose()
+        If answer = DialogResult.OK Then Environment.Exit(0)
+        Return False
+    End Function
     Public Sub EditFeature(ByVal sender As Object, ByVal e As EventArgs)
-        If Tree.SelectedNode Is Nothing Then Return
+        If Not worker Is Nothing AndAlso worker.IsAlive Then Return
+        If Busy OrElse Tree.SelectedNode Is Nothing Then Return
         Dim f As Feature = CType(Tree.SelectedNode.Tag, Feature)
         If Not CType(MdiParent, MainWindow).EditionAllows(f.Kind) Then Return
         Remember()
@@ -137,9 +234,44 @@ Public Class PartWindow
         End Try
     End Function
     Private Sub AskSave(ByVal sender As Object, ByVal e As System.ComponentModel.CancelEventArgs)
+        If Busy Then
+            e.Cancel = Not ConfirmBusyClose() : Return
+        End If
         If Me Is Program.RecoveredPart OrElse Not Dirty Then Return
         Dim answer As DialogResult = MessageBox.Show(Me, "Save changes to " & Model.Title & "?", "SolidCraft XP", MessageBoxButtons.YesNoCancel)
         If answer = DialogResult.Cancel Then e.Cancel = True
         If answer = DialogResult.Yes Then e.Cancel = Not SavePart(False)
+    End Sub
+End Class
+
+' Replay the captured frame after the native MDI background has painted.
+Public Class TrailCanvas
+    Inherits NativeWindow
+    Private client As Control
+    Private frame As Bitmap
+    Private copies As New System.Collections.ArrayList()
+    Public Sub New(ByVal part As PartWindow, ByVal image As Bitmap)
+        client = part.Parent : frame = image : AssignHandle(client.Handle)
+    End Sub
+    Public ReadOnly Property Count() As Integer
+        Get
+            Return copies.Count
+        End Get
+    End Property
+    Public Sub AddCopy(ByVal location As Point)
+        copies.Add(location) : client.Invalidate()
+    End Sub
+    Protected Overrides Sub WndProc(ByRef message As Message)
+        MyBase.WndProc(message)
+        If message.Msg = &HF Then
+            Dim g As Graphics = client.CreateGraphics(), location As Point
+            For Each location In copies
+                g.DrawImageUnscaled(frame, location)
+            Next
+            g.Dispose()
+        End If
+    End Sub
+    Public Sub Dispose()
+        copies.Clear() : ReleaseHandle() : frame.Dispose() : client.Invalidate(True)
     End Sub
 End Class
