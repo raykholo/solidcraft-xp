@@ -101,7 +101,7 @@ var I: Integer;
 begin
   for I := 0 to 3 do
     if (Sender = KeyBoxes[I]) and (Length(KeyBoxes[I].Text) = 5) then
-      KeyBoxes[I+1].SetFocus;
+      WizardForm.ActiveControl := KeyBoxes[I+1];
 end;
 
 procedure InitializeWizard;
