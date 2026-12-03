@@ -13,12 +13,10 @@ if (-not $SkipSmoke) {
     Checked { python tools/ci/smoke.py "$Out/SolidCraftXP.exe" shots --lan }
 }
 if (-not $Release -and -not $Screenshots) { return }
-# Install Inno Setup 5.6.1 in the runner image; never substitute a newer version.
+# Inno Setup 5.6.1 is installed to C:/is5 by the workflow from the exact installer, checked by SHA-256
+# (INNO_SHA256), so the version is fixed there; never substitute another compiler.
 $iscc = "C:/is5/ISCC.exe"
-if (-not (Test-Path $iscc)) { $iscc = (Get-Command ISCC.exe -ErrorAction Stop).Source }
-if ((Get-Item $iscc).VersionInfo.FileVersion -notlike "5.6.1*") {
-    throw "Inno Setup 5.6.1 is required"
-}
+if (-not (Test-Path $iscc)) { throw "Inno Setup 5.6.1 is required at C:/is5 (see the workflow's install step)" }
 Checked { & $iscc /DAppVer=1.0 "/DSrc=$((Resolve-Path $Out).Path)" "/DOut=$((Resolve-Path $Out).Path)" setup/SolidCraftXP.iss }
 Checked { python tools/ci/setuptest.py "$Out/SolidCraftXP-1.0-Setup.exe" shots }
 if (-not $Release) { return }
