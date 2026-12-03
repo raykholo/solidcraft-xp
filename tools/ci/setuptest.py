@@ -2,8 +2,7 @@
 
     python tools/ci/setuptest.py out/SolidCraftXP-1.2.0-setup.exe shots
 
-1. The wizard, from the keyboard: Welcome, the licence, Before You Install,
-   the folder and the components, then Cancel. Screenshots only.
+1. Every wizard page through Finish, with window-only screenshots.
 2. A silent Custom install with everything: the files, the .sc2 and .sc98
    file types, and the Stability Pack setting.
 3. The installed program opens a part named on its command line (through
@@ -22,28 +21,16 @@ import time
 import winreg
 from pathlib import Path
 
-from PIL import ImageGrab
+from windowshot import (user32, windows, caption, wizard, wait_for, control,
+                        page, click, shot as capture)
 
 SETUP, OUT = Path(sys.argv[1]).resolve(), Path(sys.argv[2])
 OUT.mkdir(parents=True, exist_ok=True)
 DIR = Path(r"C:\SCXP Test")
 problems = []
-user32 = ctypes.windll.user32
 
-
-def shot(name):
-    ImageGrab.grab().save(OUT / f"{name}.png")
-    print(f"screenshot {name}.png", flush=True)
-
-
-def key(vk, alt=False):
-    if alt:
-        user32.keybd_event(0x12, 0, 0, 0)
-    user32.keybd_event(vk, 0, 0, 0)
-    user32.keybd_event(vk, 0, 2, 0)
-    if alt:
-        user32.keybd_event(0x12, 0, 2, 0)
-    time.sleep(1.5)
+def shot(name, hwnd=None):
+    capture(OUT, name, hwnd)
 
 
 def check(ok, what):
@@ -61,44 +48,67 @@ def reg(root, path, name=""):
 
 
 def window_titles():
-    titles = []
-    callback_type = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
-    def collect(hwnd, unused):
-        text = ctypes.create_unicode_buffer(1024)
-        user32.GetWindowTextW(hwnd, text, 1024)
-        titles.append(text.value)
-        return True
-    callback = callback_type(collect)
-    user32.EnumWindows(callback, 0)
-    return titles
+    return [caption(hwnd) for hwnd in windows()]
 
 
-# 1. the wizard, as a person sees it
-VK_RETURN, VK_ESCAPE = 0x0D, 0x1B
-p = subprocess.Popen([str(SETUP)])
-time.sleep(6)
-shot("setup-1-welcome")
-key(VK_RETURN)
-shot("setup-2-licence")
-key(ord("A"), alt=True)              # I accept the agreement
-key(VK_RETURN)
-shot("setup-product-key")
-for group in ("BQ2XP", "FMTKY", "RT3DC", "PW7GX", "9HV4J"):
-    for char in group:
-        user32.keybd_event(ord(char), 0, 0, 0)
-        user32.keybd_event(ord(char), 0, 2, 0)
-    time.sleep(.2)
-key(VK_RETURN)
-shot("setup-4-folder")
-key(VK_RETURN)
-shot("setup-5-components")
-key(VK_ESCAPE)                       # Cancel: "Exit Setup?"
-key(ord("Y"))
-try:
-    p.wait(timeout=30)
-except subprocess.TimeoutExpired:
-    p.kill()
-    p.wait()
+# 1. Install through every wizard page, retaining a separate silent-install check.
+install_options = [f"/DIR={DIR}", "/COMPONENTS=program,samples,calvin,messenger,hill",
+                   "/TASKS=legacy", "/NORESTART"]
+p = subprocess.Popen([str(SETUP), *install_options, f"/LOG={OUT / 'wizard.log'}"])
+page("Next >")
+shot("setup-01-welcome", wizard())
+click("Next >")
+page("I accept the agreement")
+click("I accept the agreement")
+wait_for(lambda: user32.SendMessageW(control("I accept the agreement"),
+                                    0x00F0, 0, 0) == 1, "accepted licence")
+shot("setup-02-licence", wizard())
+click("Next >")
+page("Product Key")
+boxes = [h for h in windows(wizard()) if user32.IsWindowVisible(h)
+         and caption(h, True) == "TNewEdit"]
+def left(h):
+    from ctypes import wintypes
+    rect = wintypes.RECT()
+    user32.GetWindowRect(h, ctypes.byref(rect))
+    return rect.left
+check(len(boxes) == 5, "Product Key has five edit boxes")
+if len(boxes) != 5:
+    raise RuntimeError("Expected five Product Key boxes")
+for box, group in zip(sorted(boxes, key=left), "BQ2XP-FMTKY-RT3DC-PW7GX-9HV4J".split("-")):
+    if not user32.SetWindowTextW(box, group):
+        raise ctypes.WinError()
+shot("setup-product-key", wizard())
+click("Next >")
+for name, heading in [
+    ("03-information", "Information"),
+    ("04-folder", "Select Destination Location"),
+    ("05-components", "Select Components"),
+    ("06-start-menu-folder", "Select Start Menu Folder"),
+    ("07-tasks", "Select Additional Tasks"),
+    ("08-ready", "Ready to Install"),
+]:
+    page(heading)
+    shot("setup-" + name, wizard())
+    if name != "08-ready":
+        click("Next >")
+click("Install")
+page("Installing")
+shot("setup-09-installing", wizard())
+page("Finish")
+# Prevent post-install application/readme windows from disturbing later checks.
+for text in ("Launch SolidCraft XP", "View README.TXT"):
+    child = control(text)
+    if child and user32.SendMessageW(child, 0x00F0, 0, 0) == 1:
+        click(text)
+        wait_for(lambda: user32.SendMessageW(child, 0x00F0, 0, 0) == 0,
+                 "unchecked " + text)
+shot("setup-10-finish", wizard())
+click("Finish")
+check(p.wait(timeout=30) == 0, "wizard install exits 0")
+# Inno's postinstall run list may launch the program on Finish. Close that
+# instance before the independent command-line/remote-control checks below.
+subprocess.run(["taskkill", "/F", "/IM", "SolidCraftXP.exe"], capture_output=True)
 
 # 2. a silent Custom install, everything ticked
 r = subprocess.run([str(SETUP), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", f"/DIR={DIR}",
@@ -118,7 +128,7 @@ check((Path(os.environ["APPDATA"]) / "SolidCraft XP" / "settings.xml").exists(),
 
 # 3. the installed program opens a part named on its command line
 part = DIR / "Samples" / "Filleted Plate.sc2"
-p = subprocess.Popen([str(exe), "/REMOTE", str(part)])
+p = subprocess.Popen([str(exe), "/REMOTE", "/DATE:2026-12-02", str(part)])
 s = None
 for _ in range(60):
     try:

@@ -1,5 +1,5 @@
 # Lane A calls this after tools/ci/build.ps1 has produced out/.
-param([string]$Out = ".lane/windows", [switch]$SkipSmoke, [switch]$Release)
+param([string]$Out = ".lane/windows", [switch]$SkipSmoke, [switch]$Release, [switch]$Screenshots)
 $ErrorActionPreference = "Stop"
 function Checked([scriptblock]$Command) {
     & $Command
@@ -12,7 +12,7 @@ if (-not $SkipSmoke) {
     Checked { python tests/NoNetworkTest.py "$Out/SolidCraftXP.exe" shots/no-network.log }
     Checked { python tools/ci/smoke.py "$Out/SolidCraftXP.exe" shots --lan }
 }
-if (-not $Release) { return }
+if (-not $Release -and -not $Screenshots) { return }
 # Install Inno Setup 5.6.1 in the runner image; never substitute a newer version.
 $iscc = (Get-Command ISCC.exe -ErrorAction Stop).Source
 if ((Get-Item $iscc).VersionInfo.FileVersion -notlike "5.6.1*") {
@@ -20,6 +20,7 @@ if ((Get-Item $iscc).VersionInfo.FileVersion -notlike "5.6.1*") {
 }
 Checked { & $iscc /DAppVer=1.0 "/DSrc=$((Resolve-Path $Out).Path)" "/DOut=$((Resolve-Path $Out).Path)" setup/SolidCraftXP.iss }
 Checked { python tools/ci/setuptest.py "$Out/SolidCraftXP-1.0-Setup.exe" shots }
+if (-not $Release) { return }
 $cd = "$Out/cd"
 New-Item -ItemType Directory -Force "$cd/SAMPLES", "$cd/EXTRAS" | Out-Null
 Copy-Item "$Out/SolidCraftXP-1.0-Setup.exe" "$cd/SETUP.EXE"
