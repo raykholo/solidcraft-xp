@@ -130,71 +130,14 @@ def framed_window(window, hwnd):
     return canvas
 
 
-def shot(out, name, hwnd=None, overlays=(), screen_region=False):
-    screen_name = "screen-" + name
-    ImageGrab.grab().save(out / f"{screen_name}.png")
+def shot(out, name, hwnd=None):
+    # Desktop images are diagnostics only. Named release captures always render
+    # exactly one HWND, never pixels from the desktop or an underlying owner.
+    ImageGrab.grab().save(out / f"screen-{name}.png")
     if hwnd is not None:
-        rect = wintypes.RECT()
-        if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
-            raise ctypes.WinError()
-        width, height = rect.right - rect.left, rect.bottom - rect.top
-        if screen_region:
-            # Capture the desktop compositor, including per-pixel alpha windows
-            # and notification forms which PrintWindow cannot reproduce.
-            owner_pid = wintypes.DWORD()
-            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner_pid))
-            # Refuse a contaminated capture if another topmost application
-            # covers any of the requested region. EnumWindows is in Z order.
-            for other in windows():
-                if other == hwnd:
-                    break
-                if not user32.IsWindowVisible(other):
-                    continue
-                other_pid = wintypes.DWORD()
-                user32.GetWindowThreadProcessId(other, ctypes.byref(other_pid))
-                bounds = wintypes.RECT()
-                user32.GetWindowRect(other, ctypes.byref(bounds))
-                if (other_pid.value != owner_pid.value
-                        and max(rect.left, bounds.left) < min(rect.right, bounds.right)
-                        and max(rect.top, bounds.top) < min(rect.bottom, bounds.bottom)):
-                    raise RuntimeError("Another application overlaps screenshot " + name)
-            window = ImageGrab.grab(bbox=(rect.left, rect.top, rect.right, rect.bottom))
-            canvas = framed_window(window, hwnd)
-            canvas.save(out / f"{name}.png")
-            print(f"screenshot {name}.png", flush=True)
-            return
-        dc = user32.GetDC(hwnd)
-        mem = gdi32.CreateCompatibleDC(dc)
-        bitmap = gdi32.CreateCompatibleBitmap(dc, width, height)
-        old = gdi32.SelectObject(mem, bitmap)
-        try:
-            if not user32.PrintWindow(hwnd, mem, 2):  # PW_RENDERFULLCONTENT
-                raise ctypes.WinError()
-            gdi32.SelectObject(mem, old)
-            # BITMAPINFOHEADER: top-down, 32-bit uncompressed BGRX pixels.
-            import struct
-            info = ctypes.create_string_buffer(struct.pack(
-                "<IiiHHIIiiII", 40, width, -height, 1, 32, 0, 0, 0, 0, 0, 0))
-            pixels = ctypes.create_string_buffer(width * height * 4)
-            if gdi32.GetDIBits(mem, bitmap, 0, height, pixels, info, 0) != height:
-                raise ctypes.WinError()
-            window = Image.frombytes("RGB", (width, height), pixels.raw, "raw", "BGRX")
-            for overlay in reversed(overlays):
-                if overlay == hwnd:
-                    continue
-                bounds = wintypes.RECT()
-                user32.GetWindowRect(overlay, ctypes.byref(bounds))
-                image = render_window(overlay)
-                window.paste(image, (bounds.left - rect.left,
-                                     bounds.top - rect.top))
-            canvas = framed_window(window, hwnd)
-            canvas.save(out / f"{name}.png")
-        finally:
-            gdi32.SelectObject(mem, old)
-            gdi32.DeleteObject(bitmap)
-            gdi32.DeleteDC(mem)
-            user32.ReleaseDC(hwnd, dc)
-    print(f"screenshot {name if hwnd else screen_name}.png", flush=True)
+        canvas = framed_window(render_window(hwnd), hwnd)
+        canvas.save(out / f"{name}.png")
+    print(f"screenshot {name if hwnd else 'screen-' + name}.png", flush=True)
 
 
 def process_windows(pid):

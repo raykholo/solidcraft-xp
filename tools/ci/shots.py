@@ -67,10 +67,11 @@ def main():
                             remote.say('dismiss balloon ' + balloon)
                         time.sleep(.1)
                 time.sleep(.35)
-                # EnumWindows returns topmost first: dialogs get their own frame;
-                # Calvin and the CD balloon are part of the main scene.
+                # EnumWindows returns topmost first: dialogs get their own HWND.
+                # Main scenes render only the main HWND; no desktop crop can
+                # introduce owner-window pixels into a dialog or its margin.
                 target = hwnd if name in ('main-meadow', 'calvin-bracket', 'burn-to-cd') else windows(process.pid)[0]
-                shot(args.out, name, target, screen_region=True)
+                shot(args.out, name, target)
             finally:
                 if remote:
                     remote.close()
