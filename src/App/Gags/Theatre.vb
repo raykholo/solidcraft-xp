@@ -23,7 +23,7 @@ Public Class SplashWindow
   Dim editionLabel As New Label() : editionLabel.Text = edition : editionLabel.Font = New Font("Arial", 14)
   editionLabel.SetBounds(150, 90, 330, 30)
   If edition = "Home Edition" Then editionLabel.ForeColor = Color.Green Else editionLabel.ForeColor = Color.DarkOrange
-  Dim checking As New Label() : checking.Text = "Checking for the .NET Framework 1.1..." : checking.SetBounds(20, 155, 430, 25)
+  Dim checking As New Label() : checking.Text = "Checking for the .NET Framework 1.1..." : checking.Font = New Font("Tahoma", 8) : checking.ForeColor = SystemColors.ControlText : checking.SetBounds(20, 155, 480, 20)
   label.Controls.Add(editionLabel) : label.Controls.Add(checking)
   progress.Dock = DockStyle.Bottom : Controls.Add(label) : Controls.Add(progress)
   clock.Interval = 15 : AddHandler clock.Tick, AddressOf Tick : clock.Start()
@@ -106,11 +106,14 @@ Public Class CalvinWindow
  Public Sub Present(ByVal main As Form)
   speaking = 20
   StartPosition = FormStartPosition.Manual
-  Location = New Point(main.Right - Width - 16, main.Bottom - Height - 40)
   If Not Visible Then Show(main)
   LayoutBalloon(Me, EventArgs.Empty)
-  Dim area As Rectangle = Screen.FromControl(main).WorkingArea
-  Location = New Point(Math.Max(area.Left, Math.Min(Left, area.Right - Width)), Math.Max(area.Top, Math.Min(Top, area.Bottom - Height)))
+  Dim area As Rectangle = main.RectangleToScreen(main.ClientRectangle)
+  If TypeOf main Is MainWindow Then
+   Dim part As PartWindow = CType(CType(main, MainWindow).ActiveMdiChild, PartWindow)
+   If Not part Is Nothing Then area = part.ViewControl.RectangleToScreen(part.ViewControl.ClientRectangle)
+  End If
+  Location = New Point(Math.Max(area.Left, area.Right - Width - 12), Math.Max(area.Top, area.Bottom - Height - 12))
   surface.Location = New Point(Left, Top + Height - 96)
   If Not surface.Visible Then surface.Show(Me)
   BringToFront()
@@ -224,7 +227,10 @@ Public Class BalloonHost
  Public Sub New(ByVal notificationArea As Control)
   icon.Icon = SystemIcons.Information : icon.Text = "SolidCraft XP" : icon.Visible = False
   twin.Text = "" : twin.Dock = DockStyle.Right : twin.Width = 190 : notificationArea.Controls.Add(twin)
-  popup.FormBorderStyle = FormBorderStyle.FixedToolWindow : popup.Size = New Size(320, 100)
+  popup.FormBorderStyle = FormBorderStyle.None : popup.ShowInTaskbar = False
+  popup.BackColor = Color.LightYellow : popup.Padding = New Padding(12, 12, 12, 24)
+  label.Font = New Font("Tahoma", 9)
+  AddHandler popup.Paint, AddressOf DrawBalloon
   label.Dock = DockStyle.Fill : label.BackColor = Color.LightYellow : popup.Controls.Add(label)
   Dim closeBalloon As New Button() : closeBalloon.Text = "x" : closeBalloon.Dock = DockStyle.Right : closeBalloon.Width = 25
   popup.Controls.Add(closeBalloon) : AddHandler closeBalloon.Click, AddressOf Dismiss
@@ -234,6 +240,8 @@ Public Class BalloonHost
  End Sub
  Private Sub DrawTray(ByVal sender As Object, ByVal e As PaintEventArgs)
   Dim g As Graphics = e.Graphics
+  g.FillEllipse(Brushes.Silver, 106, 7, 18, 18) : g.DrawEllipse(Pens.DimGray, 106, 7, 18, 18)
+  g.FillEllipse(Brushes.LightYellow, 113, 14, 4, 4)
   g.FillEllipse(Brushes.Green, 136, 5, 7, 7) : g.FillRectangle(Brushes.Green, 134, 13, 11, 10)
   g.FillEllipse(Brushes.RoyalBlue, 147, 5, 7, 7) : g.FillRectangle(Brushes.RoyalBlue, 145, 13, 11, 10)
   If needsKey Then
@@ -246,11 +254,29 @@ Public Class BalloonHost
    brush.Dispose()
   End If
  End Sub
+ Private tailX As Integer
+ Private Sub DrawBalloon(ByVal sender As Object, ByVal e As PaintEventArgs)
+  e.Graphics.DrawRectangle(Pens.Goldenrod, 0, 0, popup.ClientSize.Width - 1, popup.ClientSize.Height - 17)
+  e.Graphics.FillPolygon(Brushes.LightYellow, New Point() {New Point(tailX - 12, popup.Height - 18), New Point(tailX, popup.Height - 1), New Point(tailX + 12, popup.Height - 18)})
+  e.Graphics.DrawLines(Pens.Goldenrod, New Point() {New Point(tailX - 12, popup.Height - 17), New Point(tailX, popup.Height - 1), New Point(tailX + 12, popup.Height - 17)})
+ End Sub
  Private Sub PresentPopup()
   Dim main As Form = twin.FindForm()
   If main Is Nothing Then Return
   popup.StartPosition = FormStartPosition.Manual
-  popup.Location = New Point(main.Right - popup.Width - 16, main.Bottom - popup.Height - 44)
+  Dim area As Rectangle = main.RectangleToScreen(main.ClientRectangle)
+  Dim measured As Size = TextRenderer.MeasureText(label.Text, label.Font, New Size(295, 1000), TextFormatFlags.WordBreak)
+  popup.ClientSize = New Size(344, measured.Height + 36)
+  Dim anchor As Point = twin.PointToScreen(New Point(115, 5))
+  Dim x As Integer = Math.Max(area.Left + 4, Math.Min(anchor.X - popup.Width + 40, area.Right - popup.Width - 4))
+  popup.Location = New Point(x, Math.Max(area.Top + 4, anchor.Y - popup.Height))
+  tailX = Math.Max(16, Math.Min(popup.Width - 16, anchor.X - x))
+  Dim outline As New Drawing2D.GraphicsPath()
+  outline.AddPolygon(New Point() {New Point(0, 0), New Point(popup.Width, 0), New Point(popup.Width, popup.Height - 17), New Point(tailX + 12, popup.Height - 17), New Point(tailX, popup.Height - 1), New Point(tailX - 12, popup.Height - 17), New Point(0, popup.Height - 17)})
+  Dim old As Region = popup.Region
+  popup.Region = New Region(outline) : outline.Dispose()
+  If Not old Is Nothing Then old.Dispose()
+  popup.Invalidate()
   If Not popup.Visible Then popup.Show(main)
  End Sub
  Public Sub ShowNow(ByVal text As String, ByVal seconds As Double)
@@ -283,18 +309,24 @@ Public Class BalloonHost
 End Class
 Public Class NudgeAnimation
  Private target As Form
- Private original As Point
+ Private original As Rectangle
+ Private began As DateTime
  Private moves As Integer
  Private clock As New Timer()
  Public Sub New(ByVal window As Form)
-  target = window : original = window.Location
+  target = window : original = window.Bounds : began = DateTime.UtcNow
   LocalSounds.Play(Path.Combine(Application.StartupPath, "Sounds/nudge.wav"), False)
   clock.Interval = 50 : AddHandler clock.Tick, AddressOf Tick : clock.Start()
  End Sub
  Private Sub Tick(ByVal sender As Object, ByVal e As EventArgs)
   moves += 1
-  If moves >= 20 Then
-   target.Location = original : clock.Stop() : clock.Dispose()
+  ' UI timer ticks can be delayed by MDI layout and software rendering.
+  ' End by elapsed time rather than stretching twenty ticks indefinitely.
+  If target.IsDisposed Then
+   clock.Stop() : clock.Dispose() : Return
+  End If
+  If (DateTime.UtcNow - began).TotalMilliseconds >= 1000 Then
+   clock.Stop() : target.Bounds = original : clock.Dispose()
   Else
    Dim offset As Integer = 8
    If moves Mod 2 = 0 Then offset = -8

@@ -1,4 +1,4 @@
-"""Capture isolated release scenes on Windows: shots.py EXE OUTPUT --setup SETUP.EXE."""
+"""Capture isolated release scenes on Windows: shots.py EXE OUTPUT."""
 import argparse
 import ctypes
 from ctypes import wintypes
@@ -12,33 +12,10 @@ def main():
     parser = argparse.ArgumentParser(__doc__)
     parser.add_argument('exe', type=Path)
     parser.add_argument('out', type=Path)
-    parser.add_argument('--setup', type=Path, required=True)
+
     args = parser.parse_args()
-    from PIL import ImageGrab
-    user = ctypes.windll.user32
+    from windowshot import user32 as user, process_windows as windows, shot
     user.SetProcessDPIAware()
-    console = ctypes.windll.kernel32.GetConsoleWindow()
-    if console:
-        user.ShowWindow(console, 6)
-    user.SetForegroundWindow.argtypes = [wintypes.HWND]
-    user.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
-    user.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
-    user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
-    user.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
-                                 ctypes.c_int, ctypes.c_int, wintypes.UINT]
-    callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-
-    def windows(pid):
-        found = []
-        def visit(hwnd, unused):
-            process = wintypes.DWORD()
-            user.GetWindowThreadProcessId(hwnd, ctypes.byref(process))
-            if process.value == pid and user.IsWindowVisible(hwnd):
-                found.append(hwnd)
-            return True
-        user.EnumWindows(callback_type(visit), 0)
-        return found
-
     args.out.mkdir(parents=True, exist_ok=True)
     sample = Path(__file__).resolve().parents[2] / 'samples' / 'Filleted Plate.sc2'
     scenes = [('splash', 'gag splash'), ('main-meadow', None),
@@ -70,42 +47,34 @@ def main():
                     return (rect.right - rect.left) * (rect.bottom - rect.top)
                 hwnd = max(windows(process.pid), key=area)
                 user.ShowWindow(hwnd, 9)
-                user.SetWindowPos(hwnd, 0, max(0, (user.GetSystemMetrics(0) - 1024) // 2),
+                user.SetWindowPos(hwnd, -2, max(0, (user.GetSystemMetrics(0) - 1024) // 2),
                                   max(0, (user.GetSystemMetrics(1) - 768) // 2), 1024, 768, 0x0040)
                 user.SetForegroundWindow(hwnd)
+                # Allow startup painting before issuing the scene command.
+                time.sleep(.5)
                 if command:
                     remote.say(command)
+                if name == 'burn-to-cd':
+                    deadline = time.monotonic() + 120
+                    while True:
+                        balloon = remote.say('balloon')
+                        if 'files waiting to be written to the cd' in balloon.lower():
+                            break
+                        if time.monotonic() >= deadline:
+                            raise RuntimeError('CD balloon did not appear: ' + balloon)
+                        if balloon:
+                            remote.say('dismiss balloon ' + balloon)
+                        time.sleep(.1)
                 time.sleep(.35)
-                remote.say('shot ' + str((args.out / (name + '.png')).resolve()))
+                # EnumWindows returns topmost first: dialogs get their own HWND.
+                # Main scenes copy the composited screen; dialogs use PrintWindow.
+                target = hwnd if name in ('main-meadow', 'calvin-bracket', 'burn-to-cd') else windows(process.pid)[0]
+                shot(args.out, name, target, companions=(name in ('main-meadow', 'calvin-bracket', 'burn-to-cd')))
             finally:
                 if remote:
                     remote.close()
                 process.terminate()
                 process.wait(timeout=10)
-        setup = subprocess.Popen([str(args.setup.resolve())], creationflags=subprocess.CREATE_NO_WINDOW)
-        try:
-            deadline = time.monotonic() + 15
-            while not windows(setup.pid):
-                if time.monotonic() > deadline:
-                    raise RuntimeError("Setup window did not appear")
-                time.sleep(.2)
-            time.sleep(1)
-            # Welcome, licence, then Product Key. Use the wizard's keyboard contract.
-            user.SetForegroundWindow(windows(setup.pid)[0])
-            def key(code):
-                user.keybd_event(code, 0, 0, 0)
-                user.keybd_event(code, 0, 2, 0)
-            key(13)
-            time.sleep(.3)
-            user.keybd_event(0x12, 0, 0, 0)
-            key(ord("A"))
-            user.keybd_event(0x12, 0, 2, 0)
-            key(13)
-            time.sleep(.5)
-            ImageGrab.grab().save(args.out / 'setup-product-key.png')
-        finally:
-            setup.terminate()
-            setup.wait(timeout=10)
 
 
 if __name__ == '__main__':

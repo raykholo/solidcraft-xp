@@ -46,10 +46,31 @@ Public Class LayeredCalvin
  <DllImport("gdi32.dll")> _
  Private Shared Function DeleteDC(ByVal dc As IntPtr) As Boolean
  End Function
+ <DllImport("gdi32.dll")> _
+ Private Shared Function BitBlt(ByVal destination As IntPtr, ByVal x As Integer, ByVal y As Integer, ByVal width As Integer, ByVal height As Integer, ByVal source As IntPtr, ByVal sourceX As Integer, ByVal sourceY As Integer, ByVal operation As Integer) As Boolean
+ End Function
+ Private printedSurface As IntPtr = IntPtr.Zero
+ ' PrintWindow sends WM_PRINT. Copy the exact UpdateLayeredWindow bitmap,
+ ' including alpha, rather than asking WinForms to paint an opaque background.
+ Protected Overrides Sub WndProc(ByRef message As Message)
+  If message.Msg = &H317 AndAlso Not printedSurface.Equals(IntPtr.Zero) Then
+   Dim memory As IntPtr = CreateCompatibleDC(message.WParam)
+   Dim old As IntPtr = SelectObject(memory, printedSurface)
+   Try
+    If Not BitBlt(message.WParam, 0, 0, 96, 96, memory, 0, 0, &HCC0020) Then Throw New System.ComponentModel.Win32Exception()
+   Finally
+    SelectObject(memory, old) : DeleteDC(memory)
+   End Try
+   message.Result = New IntPtr(1)
+   Return
+  End If
+  MyBase.WndProc(message)
+ End Sub
  Public Animation As String = "Idle"
  Private frame As Integer
  Private clock As New Timer()
  Public Sub New()
+  StartPosition = FormStartPosition.Manual
   FormBorderStyle = FormBorderStyle.None : TopMost = True : ShowInTaskbar = False : Size = New Size(96, 96)
   clock.Interval = 100 : AddHandler clock.Tick, AddressOf Tick
  End Sub
@@ -119,12 +140,19 @@ Public Class LayeredCalvin
    Dim source As New XY()
    Dim blending As New Blend() : blending.Alpha = 255 : blending.Format = 1
    UpdateLayeredWindow(Handle, dc, position, size, memory, source, 0, blending, 2)
+   If Not printedSurface.Equals(IntPtr.Zero) Then DeleteObject(printedSurface)
+   printedSurface = surface
   Finally
-   SelectObject(memory, old) : DeleteObject(surface) : DeleteDC(memory) : ReleaseDC(IntPtr.Zero, dc) : bitmap.Dispose()
+   SelectObject(memory, old)
+   If Not surface.Equals(printedSurface) Then DeleteObject(surface)
+   DeleteDC(memory) : ReleaseDC(IntPtr.Zero, dc) : bitmap.Dispose()
   End Try
  End Sub
  Protected Overrides Sub Dispose(ByVal disposing As Boolean)
   If disposing Then clock.Dispose()
+  If Not printedSurface.Equals(IntPtr.Zero) Then
+   DeleteObject(printedSurface) : printedSurface = IntPtr.Zero
+  End If
   MyBase.Dispose(disposing)
  End Sub
 End Class

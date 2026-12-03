@@ -259,6 +259,30 @@ Public Class RemoteControl
                 answer = host.GagHost.Balloons.TrayText
             ElseIf line = "gl" Then
                 answer = Gl.ReadLog()
+            ElseIf line = "menurow" Then
+                answer = host.MenuRowItems()
+            ElseIf line = "title" Then
+                answer = host.Text
+            ElseIf line = "controlrow" Then
+                answer = host.HasNativeControlRow().ToString()
+            ElseIf line.StartsWith("window ") Then
+                Dim words() As String = line.Split(" "c)
+                If words.Length <> 3 Then Throw New ArgumentException("window main|part state|maximize|minimize|restore")
+                Dim target As SkinForm = host
+                If words(1) = "part" Then
+                    target = host.TryPart()
+                ElseIf words(1) <> "main" Then
+                    Throw New ArgumentException("Unknown window")
+                End If
+                If target Is Nothing Then Throw New InvalidOperationException("No active part")
+                Select Case words(2)
+                    Case "maximize" : target.WindowState = FormWindowState.Maximized
+                    Case "minimize" : target.WindowState = FormWindowState.Minimized
+                    Case "restore" : target.WindowState = FormWindowState.Normal
+                    Case "state"
+                    Case Else : Throw New ArgumentException("Unknown window action")
+                End Select
+                answer = target.WindowState.ToString()
             ElseIf line = "rect" Then
                 answer = host.Bounds.ToString()
             ElseIf line.StartsWith("view ") Then

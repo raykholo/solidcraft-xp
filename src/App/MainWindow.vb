@@ -14,7 +14,9 @@ Public Class MainWindow
     Public GagHost As GagController
     Public ProductKey As String = ProductKeys.Sticker
     Private activation As New ActivationClock(DateTime.Today)
-    Private menus As New MainMenu()
+    ' Menu data is never assigned to Form.Menu. The painted buttons open
+    ' owner-drawn ContextMenu popups, including their original command items.
+    Private menus As New ContextMenu()
     Private commandBar As New Panel()
     Public Shared IdleMinutes As Integer = 5
     Public Recent As New ArrayList()
@@ -26,11 +28,8 @@ Public Class MainWindow
     Private tasks As New GradientPanel()
     Private WithEvents paneTimer As New Timer()
     Private paneTargets As New Hashtable()
-    Private tools As New ToolBar()
+    Private tools As New OpaqueToolBar()
     Private remote As RemoteControl
-    Private childMin As PaintedMenu
-    Private childRestore As PaintedMenu
-    Private childClose As PaintedMenu
     Public MenuAnimation As Boolean = True
     Public MenuShadows As Boolean = True
     Private Declare Function AnimateWindow Lib "user32.dll" (ByVal handle As IntPtr, ByVal duration As Integer, ByVal flags As Integer) As Boolean
@@ -80,11 +79,6 @@ Public Class MainWindow
             Next
             If group = "Features" Then parent.MenuItems.Add(New PaintedMenu(">>", AddressOf ExpandMenu))
         Next
-        childMin = New PaintedMenu("_", AddressOf ChildCaption)
-        childRestore = New PaintedMenu("[]", AddressOf ChildCaption)
-        childClose = New PaintedMenu("X", AddressOf ChildCaption)
-        menus.MenuItems.Add(childMin) : menus.MenuItems.Add(childRestore) : menus.MenuItems.Add(childClose)
-        childMin.Visible = False : childRestore.Visible = False : childClose.Visible = False
         Dim top As MenuItem
         For Each top In menus.MenuItems
             Dim b As New CommandMenuButton() : b.Text = "&" & top.Text : b.Tag = top
@@ -129,6 +123,23 @@ Public Class MainWindow
             If System.IO.File.Exists(arg) And (Path.GetExtension(arg).ToLowerInvariant() = ".scxp" Or Path.GetExtension(arg).ToLowerInvariant() = ".sc2" Or Path.GetExtension(arg).ToLowerInvariant() = ".sc98") Then pendingFiles.Add(arg)
         Next
     End Sub
+    Private Declare Function GetMenu Lib "user32.dll" (ByVal window As IntPtr) As IntPtr
+    Private Declare Function GetMenuItemCount Lib "user32.dll" (ByVal menu As IntPtr) As Integer
+    Public Function HasNativeControlRow() As Boolean
+        ' Windows draws a maximized MDI child's icon and buttons as items of a native menu bar. WinForms keeps an
+        ' empty placeholder menu on every MDI parent, which draws nothing, so the row exists only if it has items.
+        ' (The form keeps a thin native sizing border, so the client origin can't be the test either.)
+        Dim menu As IntPtr = GetMenu(Handle)
+        Return menu <> IntPtr.Zero AndAlso GetMenuItemCount(menu) > 0
+    End Function
+    Public Function MenuRowItems() As String
+        Dim result As String = "", button As Control
+        For Each button In commandBar.Controls
+            If result.Length > 0 Then result &= "|"
+            result &= button.Text.Replace("&", "")
+        Next
+        Return result
+    End Function
     Private pendingFiles As New ArrayList()
     Private Sub WindowShown(ByVal sender As Object, ByVal e As EventArgs)
         RefreshTitle()
@@ -248,9 +259,6 @@ Public Class MainWindow
             End If
             group.Top = y : y += group.Height + 8
         Next
-        Dim merged As Boolean = Not ActiveMdiChild Is Nothing
-        If merged Then merged = ActiveMdiChild.WindowState = FormWindowState.Maximized
-        childMin.Visible = merged : childRestore.Visible = merged : childClose.Visible = merged
         Dim p As PartWindow = TryPart(), f As Feature = Nothing
         If Not p Is Nothing AndAlso Not p.Tree.SelectedNode Is Nothing Then f = CType(p.Tree.SelectedNode.Tag, Feature)
         For Each group In tasks.Controls
@@ -456,7 +464,7 @@ Public Class MainWindow
     End Function
     Private cascadeIndex As Integer
     Private Sub ShowPart(ByVal part As PartWindow)
-        part.MdiParent = Me : part.StartPosition = FormStartPosition.Manual
+        part.MdiParent = Me : part.ApplyTheme() : part.StartPosition = FormStartPosition.Manual
         Dim control As Control
         For Each control In Controls
             If TypeOf control Is MdiClient Then
@@ -465,7 +473,7 @@ Public Class MainWindow
         Next
         part.Location = New Point(cascadeIndex * 24, cascadeIndex * 24)
         cascadeIndex = (cascadeIndex + 1) Mod 3
-        If Not GagHost.StartupComplete Then part.WindowState = FormWindowState.Maximized
+        part.WindowState = FormWindowState.Maximized
         part.Show()
     End Sub
     Public Sub OpenPart(ByVal file As String)
@@ -485,6 +493,7 @@ Public Class MainWindow
         End Try
     End Sub
     Private Sub ActiveChanged(ByVal sender As Object, ByVal e As EventArgs)
+        RefreshTitle()
         Dim old As New ArrayList(), c As Control
         For Each c In partTasks.Controls
             If TypeOf c.Tag Is PartWindow Then old.Add(c)
@@ -498,18 +507,8 @@ Public Class MainWindow
             x += 132 : AddHandler b.Click, AddressOf TaskClick : partTasks.Controls.Add(b)
         Next
     End Sub
-    Private Sub ChildCaption(ByVal sender As Object, ByVal e As EventArgs)
-        If ActiveMdiChild Is Nothing Then Return
-        If sender Is childClose Then
-            ActiveMdiChild.Close()
-        ElseIf sender Is childRestore Then
-            ActiveMdiChild.WindowState = FormWindowState.Normal
-        Else
-            ActiveMdiChild.WindowState = FormWindowState.Minimized
-        End If
-    End Sub
     Private Sub TaskClick(ByVal sender As Object, ByVal e As EventArgs)
-        Dim child As Form = CType(CType(sender, Control).Tag, Form)
+        Dim child As SkinForm = CType(CType(sender, Control).Tag, SkinForm)
         If child Is ActiveMdiChild And child.WindowState <> FormWindowState.Minimized Then
             child.WindowState = FormWindowState.Minimized
         Else
@@ -651,10 +650,12 @@ Public Class MainWindow
         Next
         Return ProductKeys.Edition(ProductKey) = "Professional"
     End Function
-    Private Sub RefreshTitle()
+    Public Sub RefreshTitle()
         Text = "SolidCraft XP " & ProductKeys.Edition(ProductKey)
         If GagHost.Security.ServicePack2 Then Text &= " Service Pack 2"
         If Not activation.Activated AndAlso activation.DaysLeft(GagHost.Scheduler.Today) = 0 Then Text &= " (Not activated)"
+        Dim part As PartWindow = TryPart()
+        If Not part Is Nothing AndAlso part.WindowState = FormWindowState.Maximized Then Text &= " - [" & part.Text & "]"
     End Sub
     Private Sub ActivationFinished(ByVal sender As Object, ByVal e As FormClosedEventArgs)
         PersistGags(Me, EventArgs.Empty)
@@ -770,5 +771,24 @@ Public Class MainWindow
         GagHost.Dispose()
         WriteSettings()
         If Not remote Is Nothing Then remote.StopListening()
+    End Sub
+End Class
+
+' The native flat toolbar otherwise lets the parent erase its background.
+' Our skinned MDI parent does not paint that child rectangle.
+Public Class OpaqueToolBar
+    Inherits ToolBar
+    Protected Overrides Sub WndProc(ByRef message As Message)
+        If message.Msg = &H14 Then
+            Dim surface As Graphics = Graphics.FromHdc(message.WParam)
+            Try
+                surface.Clear(SystemColors.Control)
+            Finally
+                surface.Dispose()
+            End Try
+            message.Result = New IntPtr(1)
+            Return
+        End If
+        MyBase.WndProc(message)
     End Sub
 End Class

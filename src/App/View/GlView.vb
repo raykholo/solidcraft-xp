@@ -176,6 +176,11 @@ Public Class GlView
         rotation = ViewMath.Multiply(New Double() {0, Math.Sin(radians / 2), 0, Math.Cos(radians / 2)}, rotation)
         Invalidate()
     End Sub
+    Protected Overrides Sub OnResize(ByVal e As EventArgs)
+        MyBase.OnResize(e)
+        If Width > 0 And Height > 0 Then Fit()
+        Invalidate()
+    End Sub
     Private Sub Projection()
         Gl.glViewport(0, 0, Width, Height)
         Gl.glMatrixMode(&H1701) : Gl.glLoadIdentity()
@@ -276,6 +281,8 @@ Public Class GlView
         Gl.glClearColor(1, 1, 1, 1)
         If picking Then Gl.glClearColor(0, 0, 0, 1)
         Gl.glClear(&H4100)
+        ' Background uses the viewport too; set it before drawing either pass.
+        Gl.glViewport(0, 0, ClientSize.Width, ClientSize.Height)
         If Not picking Then Background()
         Projection()
         Gl.glEnable(&HB71)

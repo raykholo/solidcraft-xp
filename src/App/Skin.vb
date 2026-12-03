@@ -4,6 +4,45 @@ Imports System.Drawing.Drawing2D
 Imports System.Windows.Forms
 Public Class SkinForm
     Inherits Form
+    ' Filling an MDI client is our maximized presentation. Native MDI
+    ' maximization creates a parent menu even when Form.Menu is Nothing.
+    Private fillingClient As Boolean
+    Private normalBounds As Rectangle
+    Public Shadows Property WindowState() As FormWindowState
+        Get
+            If fillingClient And MyBase.WindowState <> FormWindowState.Minimized Then Return FormWindowState.Maximized
+            Return MyBase.WindowState
+        End Get
+        Set(ByVal value As FormWindowState)
+            If Not IsMdiChild Then
+                MyBase.WindowState = value
+                Return
+            End If
+            If value = FormWindowState.Maximized Then
+                If Not fillingClient Then normalBounds = Bounds
+                MyBase.WindowState = FormWindowState.Normal
+                fillingClient = True
+                Dock = DockStyle.Fill
+                BringToFront()
+            Else
+                Dock = DockStyle.None
+                If fillingClient Then
+                    fillingClient = False
+                    Bounds = normalBounds
+                End If
+                MyBase.WindowState = value
+            End If
+            UpdateParentTitle()
+        End Set
+    End Property
+    Private Sub UpdateParentTitle()
+        If TypeOf MdiParent Is MainWindow Then CType(MdiParent, MainWindow).RefreshTitle()
+    End Sub
+    Protected Overrides Sub OnTextChanged(ByVal e As EventArgs)
+        MyBase.OnTextChanged(e)
+        UpdateParentTitle()
+        Invalidate()
+    End Sub
     Public Shared Theme As String = "Meadow Blue"
     ' One solid, three faces: our part-shaped mark, at every size.
     Public Shared Sub DrawProductMark(ByVal g As Graphics, ByVal x As Integer, ByVal y As Integer, ByVal size As Integer)
@@ -39,8 +78,12 @@ Public Class SkinForm
     End Sub
     Public Sub ApplyTheme()
         If Theme = "SolidCraft Classic" Then
+            ControlBox = True
             FormBorderStyle = FormBorderStyle.Sizable : Padding = New Padding(0) : Region = Nothing
         Else
+            ' Caption controls belong to the skin; children fill rather than
+            ' entering the native maximized MDI state.
+            ControlBox = Not IsMdiChild
             FormBorderStyle = FormBorderStyle.None : Padding = New Padding(4, CaptionHeight, 4, 4)
         End If
         Invalidate()
@@ -117,6 +160,18 @@ Public Class SkinForm
         End If
     End Sub
     Protected Overrides Sub WndProc(ByRef m As Message)
+        ' Classic caption buttons and system-menu commands must use the
+        ' same fill/restore path as the painted caption and remote commands.
+        If m.Msg = &H112 And IsMdiChild Then
+            Dim command As Long = m.WParam.ToInt64() And &HFFF0L
+            If command = &HF030 Then
+                WindowState = FormWindowState.Maximized : Return
+            ElseIf command = &HF120 Then
+                WindowState = FormWindowState.Normal : Return
+            ElseIf command = &HF020 Then
+                WindowState = FormWindowState.Minimized : Return
+            End If
+        End If
         MyBase.WndProc(m)
         If m.Msg = &H84 And Theme <> "SolidCraft Classic" Then
             Dim p As Point = PointToClient(MousePosition)

@@ -2,8 +2,7 @@
 
     python tools/ci/setuptest.py out/SolidCraftXP-1.2.0-setup.exe shots
 
-1. The wizard, from the keyboard: Welcome, the licence, Before You Install,
-   the folder and the components, then Cancel. Screenshots only.
+1. Every wizard page through Finish, with window-only screenshots.
 2. A silent Custom install with everything: the files, the .sc2 and .sc98
    file types, and the Stability Pack setting.
 3. The installed program opens a part named on its command line (through
@@ -22,28 +21,16 @@ import time
 import winreg
 from pathlib import Path
 
-from PIL import ImageGrab
+from windowshot import (user32, windows, caption, wizard, wait_for, control,
+                        page, click, shot as capture)
 
 SETUP, OUT = Path(sys.argv[1]).resolve(), Path(sys.argv[2])
 OUT.mkdir(parents=True, exist_ok=True)
 DIR = Path(r"C:\SCXP Test")
 problems = []
-user32 = ctypes.windll.user32
 
-
-def shot(name):
-    ImageGrab.grab().save(OUT / f"{name}.png")
-    print(f"screenshot {name}.png", flush=True)
-
-
-def key(vk, alt=False):
-    if alt:
-        user32.keybd_event(0x12, 0, 0, 0)
-    user32.keybd_event(vk, 0, 0, 0)
-    user32.keybd_event(vk, 0, 2, 0)
-    if alt:
-        user32.keybd_event(0x12, 0, 2, 0)
-    time.sleep(1.5)
+def shot(name, hwnd=None):
+    capture(OUT, name, hwnd)
 
 
 def check(ok, what):
@@ -61,44 +48,72 @@ def reg(root, path, name=""):
 
 
 def window_titles():
-    titles = []
-    callback_type = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
-    def collect(hwnd, unused):
-        text = ctypes.create_unicode_buffer(1024)
-        user32.GetWindowTextW(hwnd, text, 1024)
-        titles.append(text.value)
-        return True
-    callback = callback_type(collect)
-    user32.EnumWindows(callback, 0)
-    return titles
+    return [caption(hwnd) for hwnd in windows()]
 
 
-# 1. the wizard, as a person sees it
-VK_RETURN, VK_ESCAPE = 0x0D, 0x1B
-p = subprocess.Popen([str(SETUP)])
-time.sleep(6)
-shot("setup-1-welcome")
-key(VK_RETURN)
-shot("setup-2-licence")
-key(ord("A"), alt=True)              # I accept the agreement
-key(VK_RETURN)
-shot("setup-product-key")
-for group in ("BQ2XP", "FMTKY", "RT3DC", "PW7GX", "9HV4J"):
-    for char in group:
-        user32.keybd_event(ord(char), 0, 0, 0)
-        user32.keybd_event(ord(char), 0, 2, 0)
-    time.sleep(.2)
-key(VK_RETURN)
-shot("setup-4-folder")
-key(VK_RETURN)
-shot("setup-5-components")
-key(VK_ESCAPE)                       # Cancel: "Exit Setup?"
-key(ord("Y"))
-try:
-    p.wait(timeout=30)
-except subprocess.TimeoutExpired:
-    p.kill()
-    p.wait()
+# 1. Install through every wizard page, retaining a separate silent-install check.
+install_options = [f"/DIR={DIR}", "/COMPONENTS=program,samples,calvin,messenger,hill",
+                   "/TASKS=legacy", "/NORESTART"]
+p = subprocess.Popen([str(SETUP), *install_options, f"/LOG={OUT / 'wizard.log'}"])
+page("Next >")
+shot("setup-01-welcome", wizard())
+click("Next >")
+page("I accept the agreement")
+click("I accept the agreement")
+wait_for(lambda: user32.SendMessageW(control("I accept the agreement"),
+                                    0x00F0, 0, 0) == 1, "accepted licence")
+shot("setup-02-licence", wizard())
+click("Next >")
+page("Product Key")
+boxes = [h for h in windows(wizard()) if user32.IsWindowVisible(h)
+         and caption(h, True) == "TNewEdit"]
+def left(h):
+    from ctypes import wintypes
+    rect = wintypes.RECT()
+    user32.GetWindowRect(h, ctypes.byref(rect))
+    return rect.left
+check(len(boxes) == 5, "Product Key has five edit boxes")
+if len(boxes) != 5:
+    raise RuntimeError("Expected five Product Key boxes")
+for box, group in zip(sorted(boxes, key=left), "BQ2XP-FMTKY-RT3DC-PW7GX-9HV4J".split("-")):
+    # SetWindowText can't set another process's control; WM_SETTEXT is marshalled across processes.
+    text = ctypes.create_unicode_buffer(group)
+    user32.SendMessageW(box, 0x000C, 0, ctypes.addressof(text))
+    buf = ctypes.create_unicode_buffer(8)
+    user32.SendMessageW(box, 0x000D, len(buf), ctypes.addressof(buf))
+    if buf.value != group:
+        raise RuntimeError("Product Key box kept %r instead of %r" % (buf.value, group))
+shot("setup-product-key", wizard())
+click("Next >")
+for name, heading in [
+    ("03-information", "Information"),
+    ("04-folder", "Select Destination Location"),
+    ("05-components", "Select Components"),
+    ("06-start-menu-folder", "Select Start Menu Folder"),
+    ("07-tasks", "Select Additional Tasks"),
+    ("08-ready", "Ready to Install"),
+]:
+    page(heading)
+    shot("setup-" + name, wizard())
+    if name != "08-ready":
+        click("Next >")
+click("Install")
+page("Installing")
+shot("setup-09-installing", wizard())
+page("Finish")
+# Prevent post-install application/readme windows from disturbing later checks.
+for text in ("Launch SolidCraft XP", "View README.TXT"):
+    child = control(text)
+    if child and user32.SendMessageW(child, 0x00F0, 0, 0) == 1:
+        click(text)
+        wait_for(lambda: user32.SendMessageW(child, 0x00F0, 0, 0) == 0,
+                 "unchecked " + text)
+shot("setup-10-finish", wizard())
+click("Finish")
+check(p.wait(timeout=30) == 0, "wizard install exits 0")
+# Inno's postinstall run list may launch the program on Finish. Close that
+# instance before the independent command-line/remote-control checks below.
+subprocess.run(["taskkill", "/F", "/IM", "SolidCraftXP.exe"], capture_output=True)
 
 # 2. a silent Custom install, everything ticked
 r = subprocess.run([str(SETUP), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", f"/DIR={DIR}",
@@ -107,6 +122,8 @@ r = subprocess.run([str(SETUP), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
 check(r.returncode == 0, f"silent install exits 0 (got {r.returncode})")
 exe = DIR / "SolidCraftXP.exe"
 check(exe.exists(), "SolidCraftXP.exe installed")
+check(len(list((DIR / "Art").glob("*.png"))) == 12, "the toolbar and document art is installed (12 PNGs)")
+check(len(list((DIR / "Sounds").glob("*.wav"))) == 3, "the three sounds are installed")
 check((DIR / "Samples" / "Filleted Plate.sc2").exists(), "the samples installed")
 check((DIR / "README.TXT").exists() and (DIR / "LICENSE.TXT").exists(), "README.TXT and LICENSE.TXT installed")
 check(reg(winreg.HKEY_CLASSES_ROOT, ".scxp") == "SolidCraftXP.Part", ".scxp association installed")
@@ -118,7 +135,7 @@ check((Path(os.environ["APPDATA"]) / "SolidCraft XP" / "settings.xml").exists(),
 
 # 3. the installed program opens a part named on its command line
 part = DIR / "Samples" / "Filleted Plate.sc2"
-p = subprocess.Popen([str(exe), "/REMOTE", str(part)])
+p = subprocess.Popen([str(exe), "/REMOTE", "/DATE:2026-12-02", str(part)])
 s = None
 for _ in range(60):
     try:
@@ -164,7 +181,42 @@ except subprocess.TimeoutExpired:
 
 # ...and from a double-click, through the file type
 os.startfile(str(DIR / "Samples" / "Sheet Metal Tray.sc2"))
-time.sleep(12)
+# The command-line run above was killed, so this start may first offer AutoRecover: decline it, as a user
+# who wants the double-clicked part would, then give the part time to open.
+# Answer every start-up box the way a user wanting that part would: decline AutoRecover (the
+# command-line run above was killed) and OK the "upgraded from SolidCraft 2000" notice.
+def ours(hwnd):
+    """True for a window that belongs to the installed SolidCraftXP.exe, never another program's box."""
+    pid = ctypes.c_ulong()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    k32 = ctypes.windll.kernel32
+    h = k32.OpenProcess(0x1000, False, pid.value)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return False
+    try:
+        buf, size = ctypes.create_unicode_buffer(520), ctypes.c_ulong(520)
+        ok = k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size))
+        return bool(ok) and Path(buf.value).name.lower() == "solidcraftxp.exe"
+    finally:
+        k32.CloseHandle(h)
+
+
+answered = []
+for _ in range(40):
+    if any("Sheet Metal Tray" in title for title in window_titles()):
+        break
+    for box in windows():
+        if not user32.IsWindowVisible(box) or caption(box, True) != "#32770" or not ours(box):
+            continue
+        buttons = {caption(h): h for h in windows(box) if caption(h, True) == "Button"}
+        answer = "No" if caption(box) == "AutoRecover" else "OK"
+        if answer in buttons:
+            shot("setup-7-box-%d" % len(answered))
+            answered.append(caption(box) or "(untitled)")
+            user32.PostMessageW(buttons[answer], 0x00F5, 0, 0)  # BM_CLICK
+    time.sleep(1)
+print("start-up boxes answered:", answered, flush=True)
+time.sleep(2)
 shot("setup-7-double-click")
 check(any("Sheet Metal Tray" in title for title in window_titles()), "double-click opened the requested part")
 subprocess.run(["taskkill", "/F", "/IM", "SolidCraftXP.exe"], capture_output=True)

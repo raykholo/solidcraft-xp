@@ -42,6 +42,8 @@ Name: legacy; Description: "Also open SolidCraft 2000 and 98 parts"; Flags: unch
 Source: "{#Src}\SolidCraftXP.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Src}\SolidCraft.Core.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Src}\SolidCraftXP.exe.config"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Src}\Art\*.png"; DestDir: "{app}\Art"; Flags: ignoreversion
+Source: "{#Src}\Sounds\*.wav"; DestDir: "{app}\Sounds"; Flags: ignoreversion
 Source: "..\samples\*"; DestDir: "{app}\Samples"; Components: samples; Flags: recursesubdirs
 Source: "README.TXT"; DestDir: "{app}"
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.TXT"
@@ -101,7 +103,7 @@ var I: Integer;
 begin
   for I := 0 to 3 do
     if (Sender = KeyBoxes[I]) and (Length(KeyBoxes[I].Text) = 5) then
-      KeyBoxes[I+1].SetFocus;
+      WizardForm.ActiveControl := KeyBoxes[I+1];
 end;
 
 procedure InitializeWizard;
@@ -143,8 +145,8 @@ begin
     SaveStringToFile(Settings + '\settings.xml',
       '<?xml version="1.0"?><settings><ProductKey>' + ProductKey +
       '</ProductKey><Edition>' + Edition + '</Edition><Calvin>' +
-      IntToStr(Ord(WizardIsComponentSelected('calvin'))) + '</Calvin><Messenger>' +
-      IntToStr(Ord(WizardIsComponentSelected('messenger'))) + '</Messenger><Hill>' +
-      IntToStr(Ord(WizardIsComponentSelected('hill'))) + '</Hill></settings>', False);
+      IntToStr(Ord(IsComponentSelected('calvin'))) + '</Calvin><Messenger>' +
+      IntToStr(Ord(IsComponentSelected('messenger'))) + '</Messenger><Hill>' +
+      IntToStr(Ord(IsComponentSelected('hill'))) + '</Hill></settings>', False);
   end;
 end;

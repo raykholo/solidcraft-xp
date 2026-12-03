@@ -208,6 +208,7 @@ End Class
 Public Class SecurityCenter
  Inherits GagDialog
  Private lamps(2) As Label
+ Private statuses(2) As Label
  Private state As SecurityState
  Public Sub New(ByVal value As SecurityState)
   MyBase.New("Security Center", "Help protect your design.")
@@ -218,6 +219,10 @@ Public Class SecurityCenter
    Dim button As New Button()
    button.Text = names(i) & " - Recommendations" : button.Tag = i
    lamps(i) = New Label() : lamps(i).SetBounds(20, 80 + 55 * i, 250, 40) : Controls.Add(lamps(i))
+   lamps(i).BackColor = Color.FromArgb(241, 245, 250) : lamps(i).Text = names(i) : lamps(i).TextAlign = ContentAlignment.MiddleLeft
+   statuses(i) = New Label() : statuses(i).SetBounds(175, 80 + 55 * i, 95, 40)
+   statuses(i).BackColor = lamps(i).BackColor : statuses(i).TextAlign = ContentAlignment.MiddleCenter
+   Controls.Add(statuses(i)) : statuses(i).BringToFront()
    button.SetBounds(275, 80 + 55 * i, 220, 40) : Controls.Add(button)
    AddHandler button.Click, AddressOf Recommend
   Next
@@ -229,9 +234,9 @@ Public Class SecurityCenter
   Dim names() As String = {"Fillet Firewall", "Automatic Updates", "Virus Protection"}
   Dim i As Integer
   For i = 0 To 2
-   lamps(i).BackColor = Color.LightCoral : lamps(i).Text = "● " & names(i) & ": Off"
-   If enabled(i) Then lamps(i).BackColor = Color.LightGreen : lamps(i).Text = "● " & names(i) & ": On"
-   If state.MonitoringOff Then lamps(i).BackColor = Color.Khaki : lamps(i).Text = "● " & names(i) & ": Monitoring off"
+   statuses(i).ForeColor = Color.Firebrick : statuses(i).Text = "OFF"
+   If enabled(i) Then statuses(i).ForeColor = Color.DarkGreen : statuses(i).Text = "ON"
+   If state.MonitoringOff Then statuses(i).ForeColor = Color.DarkGoldenrod : statuses(i).Text = "Monitoring off"
   Next
  End Sub
  Private Sub Recommend(ByVal sender As Object, ByVal e As EventArgs)
