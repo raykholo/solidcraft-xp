@@ -354,10 +354,19 @@ Public Class RemoteControl
                 f.Kind = 6 : f.Name = "Fillet" & (p.Model.Count + 1) : f.P1 = 1
                 p.StartFillet(f) : Reply("ok") : Return
             End If
+            If line.StartsWith("partbounds ") Then
+                Dim v() As String = line.Substring(11).Split(" "c), p As PartWindow = host.TryPart()
+                If p Is Nothing OrElse p.Busy Then Throw New InvalidOperationException("Open an idle part first.")
+                p.WindowState = FormWindowState.Normal
+                p.SetBounds(Integer.Parse(v(0)), Integer.Parse(v(1)), Integer.Parse(v(2)), Integer.Parse(v(3)))
+                p.Refresh() : Reply("ok") : Return
+            End If
             If line.StartsWith("partdrag ") Then
                 Dim v() As String = line.Substring(9).Split(" "c), p As PartWindow = host.TryPart()
                 Dim origin As Point = p.Location, i As Integer, steps As Integer = Integer.Parse(v(2))
                 If steps < 1 Or steps > 200 Then Throw New ArgumentException("Steps must be 1..200.")
+                Dim target As New Rectangle(origin.X + Integer.Parse(v(0)), origin.Y + Integer.Parse(v(1)), p.Width, p.Height)
+                If Not p.Parent.ClientRectangle.Contains(p.Bounds) OrElse Not p.Parent.ClientRectangle.Contains(target) Then Throw New ArgumentException("Drag must stay inside the workspace.")
                 For i = 1 To steps
                     p.Location = New Point(origin.X + Integer.Parse(v(0)) * i \ steps, origin.Y + Integer.Parse(v(1)) * i \ steps)
                 Next

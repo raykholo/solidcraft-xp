@@ -430,12 +430,13 @@ def main():
             contains(cd_balloon,'You have files waiting to be written to the CD.')
             shot('burn-to-cd')
             openpart(root/'tests/fixtures/trails.scxp')
+            say('partbounds 12 12 480 340')
             original_volume = float(say('volume'))
             original_title = say('title')
             gag('trails')
             assert say('busy') == 'True'
             assert say('title').endswith('(Thinking very hard)')
-            say('partdrag 300 0 30')
+            say('partdrag 260 170 25')
             assert int(say('trails')) >= 10
             say('busyclose')
             time.sleep(.2)

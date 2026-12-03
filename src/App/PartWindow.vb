@@ -128,7 +128,7 @@ Public Class PartWindow
             If (CInt(feature.R1) And (1 << bit)) = 0 Then edges += 1
             If (CInt(feature.R2) And (1 << bit)) <> 0 Then edges += 1
         Next
-        If edges >= 4 Then BeginThinking()
+        If edges >= 12 Then BeginThinking()
         CType(MdiParent, MainWindow).GagHost.Rebuilding = True
         worker = New System.Threading.Thread(AddressOf ComputeFillet)
         worker.IsBackground = True : worker.Start()
@@ -149,6 +149,9 @@ Public Class PartWindow
         Dim host As MainWindow = CType(MdiParent, MainWindow)
         normalTitle = host.Text
         host.Text = "SolidCraft XP Professional - [" & Model.Title & "] (Thinking very hard)"
+        ' Finish pending layout and GL painting before capturing the entire skin,
+        ' tree and viewport. The bitmap is replayed whole, oldest first.
+        Refresh() : ViewControl.Refresh()
         Dim frame As New Bitmap(Width, Height)
         Dim g As Graphics = Graphics.FromImage(frame)
         g.CopyFromScreen(PointToScreen(Point.Empty), Point.Empty, frame.Size) : g.Dispose()
@@ -162,7 +165,7 @@ Public Class PartWindow
     End Sub
     Protected Overrides Sub OnLocationChanged(ByVal e As EventArgs)
         If Busy AndAlso Not Trails Is Nothing Then
-            If Math.Abs(Left - lastPosition.X) + Math.Abs(Top - lastPosition.Y) >= 4 Then
+            If Math.Abs(Left - lastPosition.X) + Math.Abs(Top - lastPosition.Y) >= 12 Then
                 Trails.AddCopy(lastPosition) : lastPosition = Location
             End If
         End If
@@ -259,7 +262,9 @@ Public Class TrailCanvas
         End Get
     End Property
     Public Sub AddCopy(ByVal location As Point)
-        copies.Add(location) : client.Invalidate()
+        copies.Add(location)
+        ' Repaint the whole workspace, rather than just the exposed move strip.
+        client.Invalidate() : client.Update()
     End Sub
     Protected Overrides Sub WndProc(ByRef message As Message)
         MyBase.WndProc(message)

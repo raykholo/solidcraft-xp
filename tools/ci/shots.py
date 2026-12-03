@@ -53,10 +53,12 @@ def main():
                 user.SetForegroundWindow(hwnd)
                 # Allow startup painting before issuing the scene command.
                 time.sleep(.5)
+                if name in ('window-trails', 'still-working'):
+                    remote.say('partbounds 12 12 480 340')
                 if command:
                     remote.say(command)
                 if name in ('window-trails', 'still-working'):
-                    remote.say('partdrag 300 0 30')
+                    remote.say('partdrag 260 170 25')
                     if name == 'still-working':
                         remote.say('busyclose')
                 if name == 'burn-to-cd':

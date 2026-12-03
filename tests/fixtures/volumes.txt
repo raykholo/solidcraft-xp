@@ -12,5 +12,6 @@ XP chosen chamfer = 23920
 XP tray = 9790.076900245165
 # Firewall smoke fixture: 10 mm cube before the unblocked fillet.
 firewall.scxp = 1000
-# Trails smoke fixture: sharp 40 x 30 x 20 extrude before the staged fillet.
-trails.scxp = 24000
+# Trails: 80 x 50 x 6 plate, radius-6 corners and four diameter-5 holes.
+# (4000 - (4 - 32*sin(pi/32))*36 - 4*32*sin(pi/32)*2.5^2)*6
+trails.scxp = 23343.012200376
