@@ -143,8 +143,8 @@ begin
     SaveStringToFile(Settings + '\settings.xml',
       '<?xml version="1.0"?><settings><ProductKey>' + ProductKey +
       '</ProductKey><Edition>' + Edition + '</Edition><Calvin>' +
-      IntToStr(Ord(WizardIsComponentSelected('calvin'))) + '</Calvin><Messenger>' +
-      IntToStr(Ord(WizardIsComponentSelected('messenger'))) + '</Messenger><Hill>' +
-      IntToStr(Ord(WizardIsComponentSelected('hill'))) + '</Hill></settings>', False);
+      IntToStr(Ord(IsComponentSelected('calvin'))) + '</Calvin><Messenger>' +
+      IntToStr(Ord(IsComponentSelected('messenger'))) + '</Messenger><Hill>' +
+      IntToStr(Ord(IsComponentSelected('hill'))) + '</Hill></settings>', False);
   end;
 end;
