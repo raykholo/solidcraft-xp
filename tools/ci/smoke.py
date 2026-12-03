@@ -68,24 +68,6 @@ def main():
         try:
             r = Remote(log)
             say = r.say
-            assert say('lan status').strip() == 'False'
-            if args.lan:
-                say('menu File > New')
-                say('lan on')
-                say('lan self')
-                say('wait 500')
-                say('click Accept')
-                say('wait 500')
-                say('yes')
-                received = Path(say('lan received').strip())
-                assert received.suffix == '.scxp' and received.is_file(), received
-                original_rect = say('rect')
-                say('lan nudge')
-                say('wait 1500')
-                assert say('rect') == original_rect
-                say('lan off')
-                assert say('lan status').strip() == 'False'
-
             def shot(name):
                 ImageGrab.grab().save(args.out/(name+'.png'))
                 say('shot '+str((args.out/(name+'-app.png')).resolve()))
@@ -155,6 +137,25 @@ def main():
                     time.sleep(.1)
                 raise AssertionError('Part did not open: '+str(path)+'\n'+say('look'))
             dismiss_startup()
+            # LAN actions require a shown main window and answered startup boxes.
+            assert say('lan status').strip() == 'False'
+            if args.lan:
+                menu('File > New')
+                say('lan on')
+                say('lan self')
+                say('wait 500')
+                say('click Accept')
+                say('wait 500')
+                say('yes')
+                received = Path(say('lan received').strip())
+                assert received.suffix == '.scxp' and received.is_file(), received
+                original_rect = say('rect')
+                say('lan nudge')
+                say('wait 1500')
+                assert say('rect') == original_rect
+                say('lan off')
+                assert say('lan status').strip() == 'False'
+
             if args.media:
                 contains(say('media'), 'Media: Start')
                 say('key enter')
