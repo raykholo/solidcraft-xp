@@ -229,6 +229,8 @@ Public Class BalloonHost
   twin.Text = "" : twin.Dock = DockStyle.Right : twin.Width = 190 : notificationArea.Controls.Add(twin)
   popup.FormBorderStyle = FormBorderStyle.FixedToolWindow : popup.Size = New Size(320, 100)
   label.Dock = DockStyle.Fill : label.BackColor = Color.LightYellow : popup.Controls.Add(label)
+  Dim closeBalloon As New Button() : closeBalloon.Text = "x" : closeBalloon.Dock = DockStyle.Right : closeBalloon.Width = 25
+  popup.Controls.Add(closeBalloon) : AddHandler closeBalloon.Click, AddressOf Dismiss
   AddHandler label.Click, AddressOf Clicked
   AddHandler twin.Click, AddressOf Clicked
   AddHandler twin.Paint, AddressOf DrawTray
@@ -271,6 +273,9 @@ Public Class BalloonHost
  End Property
  Public LastClicked As String = ""
  Public Event BalloonClicked As EventHandler
+ Public Sub Dismiss(ByVal sender As Object, ByVal e As EventArgs)
+  queue.Click() : label.Text = "" : popup.Hide()
+ End Sub
  Public Sub Clicked(ByVal sender As Object, ByVal e As EventArgs)
   LastClicked = queue.Click() : popup.Hide() : RaiseEvent BalloonClicked(Me, EventArgs.Empty)
  End Sub

@@ -703,7 +703,7 @@ Public Class MainWindow
     End Function
     Private Sub SendToCd()
         Dim part As PartWindow = TryPart()
-        If part Is Nothing Then Return
+        If part Is Nothing Then Throw New InvalidOperationException("Open a part before sending it to CD Drive.")
         Dim folder As String = CdFolder()
         Directory.CreateDirectory(folder)
         PartFile.Save(part.Model, Path.Combine(folder, "Part.scxp"))

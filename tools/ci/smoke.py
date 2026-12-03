@@ -348,6 +348,20 @@ def main():
             click('Cancel')  # Close chat before continuing with document commands.
             click('Close')   # Close the contacts window too.
             menu('File > Send To > CD Drive')
+            staged = Path(say('cdpath'))
+            staged_part = staged/'Part.scxp'
+            staged_stl = staged/'Part.stl'
+            assert staged_part.is_file() and staged_stl.is_file(), staged
+            import xml.etree.ElementTree as ET
+            staged_features = [(int(n.attrib['kind']), n.attrib['name'])
+                               for n in ET.parse(staged_part).getroot().findall('{urn:solidcraft-xp:part:1}feature')]
+            expected_staged = [(int(line.split(' ', 1)[0]), line.split(' ', 1)[1])
+                               for line in say('features').splitlines() if line.strip()]
+            assert staged_features == expected_staged, (staged_features, expected_staged)
+            import struct
+            stl_data = staged_stl.read_bytes()
+            assert len(stl_data) >= 84 and stl_data.startswith(b'SolidCraft XP STL ')
+            assert len(stl_data) == 84 + 50 * struct.unpack_from('<I', stl_data, 80)[0]
             # Notifications queue and remain visible for ten seconds. Let the
             # earlier sign-in and startup messages finish instead of assuming
             # the CD notification replaces the currently visible balloon.
@@ -358,6 +372,10 @@ def main():
                 cd_balloon = action('balloon')
                 if 'files waiting to be written to the cd' in cd_balloon.lower():
                     break
+                if cd_balloon:
+                    # Close the preceding toast without activating its tour,
+                    # update or other action. The next queued notice keeps its turn.
+                    say('dismiss balloon '+cd_balloon)
                 time.sleep(.2)
             contains(cd_balloon,'waiting')
             contains(cd_balloon,'You have files waiting to be written to the CD.')
@@ -503,6 +521,10 @@ def main():
             dismiss_startup()
             openpart(saved[-1]); assert 'error' not in say('features').lower()
             assert say('features') == expected_recovery_features, 'Recovered part differs from crashed part'
+        except BaseException:
+            log.write('Process exit status at failure: '+str(p.poll())+'\n')
+            log.flush()
+            raise
         finally:
             # Keep real exception evidence even when the process exits before a reply.
             crash_log = Path(os.environ.get('APPDATA', ''))/'SolidCraft XP/crash.log'
