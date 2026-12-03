@@ -124,10 +124,13 @@ Public Class MainWindow
         Next
     End Sub
     Private Declare Function GetMenu Lib "user32.dll" (ByVal window As IntPtr) As IntPtr
+    Private Declare Function GetMenuItemCount Lib "user32.dll" (ByVal menu As IntPtr) As Integer
     Public Function HasNativeControlRow() As Boolean
-        ' Windows draws a maximized MDI child's icon and buttons only in a native menu bar; the form keeps a thin
-        ' native sizing border, so the client origin is never at Top and can't be the test.
-        Return GetMenu(Handle) <> IntPtr.Zero
+        ' Windows draws a maximized MDI child's icon and buttons as items of a native menu bar. WinForms keeps an
+        ' empty placeholder menu on every MDI parent, which draws nothing, so the row exists only if it has items.
+        ' (The form keeps a thin native sizing border, so the client origin can't be the test either.)
+        Dim menu As IntPtr = GetMenu(Handle)
+        Return menu <> IntPtr.Zero AndAlso GetMenuItemCount(menu) > 0
     End Function
     Public Function MenuRowItems() As String
         Dim result As String = "", button As Control
