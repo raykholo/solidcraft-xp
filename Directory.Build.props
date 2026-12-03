@@ -1,0 +1,5 @@
+<Project><PropertyGroup>
+<BuildInParallel>false</BuildInParallel><UseSharedCompilation>false</UseSharedCompilation>
+<BaseIntermediateOutputPath>$(MSBuildThisFileDirectory).lane/obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+<BaseOutputPath>$(MSBuildThisFileDirectory).lane/bin/$(MSBuildProjectName)/</BaseOutputPath>
+</PropertyGroup></Project>

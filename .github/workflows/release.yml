@@ -1,0 +1,62 @@
+name: Release candidate
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install screenshot dependency
+        run: python -m pip install Pillow
+      - name: Require pinned installer compiler
+        shell: pwsh
+        run: |
+          # Provision this exact compiler in the private runner/tool cache.
+          $compiler = "C:/Program Files (x86)/Inno Setup 5/ISCC.exe"
+          if (!(Test-Path $compiler)) { throw "Provision Inno Setup 5.6.1 before releasing" }
+          Split-Path $compiler | Out-File -FilePath $env:GITHUB_PATH -Append
+      - name: Build and acceptance checks
+        shell: pwsh
+        run: |
+          & tools/ci/build.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & tools/ci/after-build.ps1 -Out .lane/windows -Release
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-shots
+          path: shots/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SolidCraftXP-1.0-candidate
+          path: |
+            .lane/windows/SolidCraftXP-1.0.zip
+            .lane/windows/SolidCraftXP-1.0-Setup.exe
+            .lane/windows/SolidCraftXP-1.0.iso
+            .lane/windows/SHA256SUMS
+          if-no-files-found: error
+  publish:
+    needs: release
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment: release-owner-approval
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SolidCraftXP-1.0-candidate
+          path: release
+      - name: Create draft for owner review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: gh release create "$RELEASE_TAG" release/* --draft --title "SolidCraft XP 1.0" --notes "Candidate. Publication waits for owner screenshot review."

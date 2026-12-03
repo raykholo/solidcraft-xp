@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Deliberately overlapping bracket bodies and an invalid fillet reference.
+     The scan must report real non-manifold edges and a rebuild error. -->
+<part xmlns="urn:solidcraft-xp:part:1" version="1" edition="Professional" title="broken">
+  <feature kind="1" name="Rectangle1" p1="10" p2="10"/>
+  <feature kind="1" name="Base sketch" p1="40" p2="4"/>
+  <feature kind="3" name="Base" p1="4" ref="2"/>
+  <feature kind="1" name="Upright sketch" p1="4" p2="4"/>
+  <feature kind="3" name="Upright" p1="30" ref="4"/>
+  <feature kind="5" name="Base hole" x="20" y="2" p1="2" ref="3"/>
+  <feature kind="5" name="Upright hole" x="2" y="2" p1="2" ref="5"/>
+  <feature kind="6" name="Invalid fillet" p1="10" ref="7"/>
+</part>
