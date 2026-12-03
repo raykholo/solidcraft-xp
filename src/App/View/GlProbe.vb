@@ -21,11 +21,14 @@ Public Class GlProbe
         SyncLock GetType(GlProbe)
             If Not tested Then
                 tested = True
+                Dim started As DateTime = DateTime.UtcNow
+                Gl.Log("Probe begin", "once per process")
                 Try
                     ProbeFormats()
                 Catch ex As Exception
                     Gl.Log("Probe exception", ex.ToString())
                 End Try
+                Gl.Log("Probe elapsed ms", DateTime.UtcNow.Subtract(started).TotalMilliseconds)
                 Gl.Log("Probe cached format", chosen.ToString() & " flags=0x" & chosenFlags.ToString("X"))
             End If
             Return chosen
@@ -46,20 +49,22 @@ Public Class GlProbe
             count = Gl.DescribePixelFormat(dc, 1, size, p)
             Gl.Log("Probe format count", count)
             candidates = New System.Collections.ArrayList()
+            Dim tiers() As System.Collections.ArrayList = New System.Collections.ArrayList() {New System.Collections.ArrayList(), New System.Collections.ArrayList(), New System.Collections.ArrayList()}
             Dim tier As Integer, index As Integer
-            ' ICD formats first, then generic accelerated, finally GDI Generic software.
-            For tier = 0 To 2
-                For index = 1 To count
-                    If Gl.DescribePixelFormat(dc, index, size, p) > 0 Then
-                        Dim rank As Integer = 0
-                        If (p.Flags And &H1000) <> 0 Then
-                            rank = 1
-                        ElseIf (p.Flags And &H40) <> 0 Then
-                            rank = 2
-                        End If
-                        If rank = tier And (p.Flags And &H25) = &H25 And p.PixelType = 0 And p.ColorBits >= 16 And p.DepthBits >= 16 And p.LayerType = 0 Then candidates.Add(index)
+            ' Describe each format once, preserving ICD / accelerated / software order.
+            For index = 1 To count
+                If Gl.DescribePixelFormat(dc, index, size, p) > 0 Then
+                    Dim rank As Integer = 0
+                    If (p.Flags And &H1000) <> 0 Then
+                        rank = 1
+                    ElseIf (p.Flags And &H40) <> 0 Then
+                        rank = 2
                     End If
-                Next
+                    If (p.Flags And &H25) = &H25 And p.PixelType = 0 And p.ColorBits >= 16 And p.DepthBits >= 16 And p.LayerType = 0 Then tiers(rank).Add(index)
+                End If
+            Next
+            For tier = 0 To 2
+                candidates.AddRange(tiers(tier))
             Next
         Finally
             If dc <> IntPtr.Zero Then Gl.Log("Probe enumeration ReleaseDC", Gl.ReleaseDC(window.Handle, dc))
@@ -76,6 +81,7 @@ Public Class GlProbe
     End Sub
 
     Private Shared Function TryFormat(ByVal index As Integer) As Boolean
+        Dim started As DateTime = DateTime.UtcNow
         Gl.Log("Probe trying pixel format", index)
         Dim window As New GlProbe()
         Dim dc As IntPtr = IntPtr.Zero
@@ -108,6 +114,7 @@ Public Class GlProbe
             End If
             If dc <> IntPtr.Zero Then Gl.Log("Probe ReleaseDC", Gl.ReleaseDC(window.Handle, dc))
             window.DestroyHandle()
+            Gl.Log("Probe candidate elapsed ms", DateTime.UtcNow.Subtract(started).TotalMilliseconds)
         End Try
     End Function
 End Class
