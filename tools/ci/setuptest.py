@@ -185,12 +185,28 @@ os.startfile(str(DIR / "Samples" / "Sheet Metal Tray.sc2"))
 # who wants the double-clicked part would, then give the part time to open.
 # Answer every start-up box the way a user wanting that part would: decline AutoRecover (the
 # command-line run above was killed) and OK the "upgraded from SolidCraft 2000" notice.
+def ours(hwnd):
+    """True for a window that belongs to the installed SolidCraftXP.exe, never another program's box."""
+    pid = ctypes.c_ulong()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    k32 = ctypes.windll.kernel32
+    h = k32.OpenProcess(0x1000, False, pid.value)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return False
+    try:
+        buf, size = ctypes.create_unicode_buffer(520), ctypes.c_ulong(520)
+        ok = k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size))
+        return bool(ok) and Path(buf.value).name.lower() == "solidcraftxp.exe"
+    finally:
+        k32.CloseHandle(h)
+
+
 answered = []
 for _ in range(40):
     if any("Sheet Metal Tray" in title for title in window_titles()):
         break
     for box in windows():
-        if not user32.IsWindowVisible(box) or caption(box, True) != "#32770":
+        if not user32.IsWindowVisible(box) or caption(box, True) != "#32770" or not ours(box):
             continue
         buttons = {caption(h): h for h in windows(box) if caption(h, True) == "Button"}
         answer = "No" if caption(box) == "AutoRecover" else "OK"
