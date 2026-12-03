@@ -25,6 +25,20 @@ Public Class GlView
     Public Event GraphicsFallback(ByVal message As String)
     Public Event FacePicked(ByVal faceId As Integer)
     Public Event InputReceived()
+    Private inkTrail As New System.Collections.ArrayList()
+    Public InkMode As Boolean
+    Public Event InkPoint(ByVal phase As Integer, ByVal x As Double, ByVal y As Double)
+    Private Sub SendInk(ByVal phase As Integer, ByVal e As MouseEventArgs)
+        RaiseEvent InputReceived()
+        If phase = 0 Then inkTrail.Clear()
+        inkTrail.Add(e.Location)
+        Invalidate()
+        RaiseEvent InkPoint(phase, (e.X - Width / 2 - panX) / fitBox(3) + fitBox(0), (Height / 2 - e.Y - panY) / fitBox(3) + fitBox(1))
+    End Sub
+    Public Sub BeginInk()
+        rotation = New Double() {0, 0, 0, 1}
+        inkTrail.Clear() : InkMode = True : Invalidate()
+    End Sub
     Public Pipes As Boolean
 
     Public Sub New()
@@ -331,6 +345,12 @@ Public Class GlView
         Else
             Render(False) : Gl.Log("SwapBuffers", Gl.SwapBuffers(dc))
         End If
+        If InkMode Then
+            Dim penIndex As Integer
+            For penIndex = 1 To inkTrail.Count - 1
+                e.Graphics.DrawLine(Pens.Navy, CType(inkTrail(penIndex-1), Point), CType(inkTrail(penIndex), Point))
+            Next
+        End If
     End Sub
     Public Function Pick(ByVal x As Integer, ByVal y As Integer) As Integer Implements IPartView.Pick
         If rc = IntPtr.Zero Or x < 0 Or y < 0 Or x >= Width Or y >= Height Then Return -1
@@ -361,15 +381,25 @@ Public Class GlView
         Return result
     End Function
     Protected Overrides Sub OnMouseDown(ByVal e As MouseEventArgs)
+        If InkMode AndAlso e.Button = MouseButtons.Left Then
+            Capture = True : SendInk(0, e) : Return
+        End If
         Focus() : last = e.Location : downPoint = e.Location : dragged = False : Capture = True : RaiseEvent InputReceived()
         MyBase.OnMouseDown(e)
     End Sub
     Protected Overrides Sub OnMouseUp(ByVal e As MouseEventArgs)
+        If InkMode AndAlso e.Button = MouseButtons.Left Then
+            Capture = False : SendInk(2, e) : Return
+        End If
         Capture = False
         If e.Button = MouseButtons.Left And Not dragged Then RaiseEvent FacePicked(Pick(e.X, e.Y))
         MyBase.OnMouseUp(e)
     End Sub
     Protected Overrides Sub OnMouseMove(ByVal e As MouseEventArgs)
+        If InkMode Then
+            If Capture Then SendInk(1, e)
+            Return
+        End If
         If Math.Abs(e.X - downPoint.X) + Math.Abs(e.Y - downPoint.Y) > 3 Then dragged = True
         If e.Button = MouseButtons.Left Then
             Dim size As Double = Math.Max(1, Math.Min(Width, Height))

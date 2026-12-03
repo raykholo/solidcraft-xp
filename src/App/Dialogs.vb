@@ -17,6 +17,13 @@ Public Class ParamsDialog
             inputs(i) = New TextBox() : inputs(i).Name = names(i) : inputs(i).SetBounds(130, 12 + i * 31, 165, 24) : inputs(i).Text = "0"
             Controls.Add(label) : Controls.Add(inputs(i))
         Next
+        If TabletEdition.Enabled Then
+            Dim pad As New InputPanel() : Controls.Add(pad) : Height += pad.Height
+            For i = 0 To 9
+                AddHandler inputs(i).Enter, AddressOf BindPad
+            Next
+            inputs(3).Select() : pad.Bind(inputs(3))
+        End If
         Dim values() As Double = {f.X, f.Y, f.Z, f.P1, f.P2, f.P3, f.Ref, f.R1, f.R2, f.R3}
         For i = 0 To 9
             inputs(i).Text = values(i).ToString("R", CultureInfo.InvariantCulture)
@@ -26,6 +33,12 @@ Public Class ParamsDialog
         Dim ok As New Button() : ok.Text = "OK" : ok.SetBounds(130, 340, 80, 28) : AddHandler ok.Click, AddressOf SaveValues
         Dim cancel As New Button() : cancel.Text = "Cancel" : cancel.SetBounds(215, 340, 80, 28) : cancel.DialogResult = DialogResult.Cancel
         Controls.Add(ok) : Controls.Add(cancel) : AcceptButton = ok : CancelButton = cancel
+    End Sub
+    Private Sub BindPad(ByVal sender As Object, ByVal e As EventArgs)
+        Dim control As Control
+        For Each control In Controls
+            If TypeOf control Is InputPanel Then CType(control, InputPanel).Bind(CType(sender, TextBox))
+        Next
     End Sub
     Private Sub SaveValues(ByVal sender As Object, ByVal e As EventArgs)
         Try

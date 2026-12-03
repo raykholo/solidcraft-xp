@@ -144,3 +144,15 @@ Rotate and a Slideshow that orbits each part for ten seconds. Parts come from
 the samples folder and My Documents/SolidCraft XP. Thumbnails use the shared
 view’s off-screen GDI fallback. Use arrows and Enter, Backspace to go back,
 and Esc to return to the desktop program without changing its document.
+
+`/TABLET` adds Sketch > Ink and a docked Input Panel. Ink faces the XY
+sketch plane; draw a closed rectangle or circle to create an ordinary sketch
+marked `ink`. Other strokes offer a rectangle, No, or a slow handwriting lesson.
+The lesson remembers nothing.
+
+Dimension dialogs include their own writing pad. Select a dimension, then write
+one digit at a time; the recognised digit replaces the selection or appends at
+the caret. Keyboard input still supplies signs and decimal points. Templates
+are our own pen paths, regenerated with `python3 tools/mkdigits.py`. Remote
+`ink x,y;x,y;...` and `pad x,y;x,y;...` use the same recognisers. Run the
+Windows smoke driver with `--tablet` to exercise both.

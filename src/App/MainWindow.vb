@@ -10,6 +10,7 @@ Public Class MainWindow
     Inherits SkinForm
     Implements IMessageFilter
     Public NetworkMessenger As LanService
+    Public Tablet As TabletEdition
     Public GagHost As GagController
     Public ProductKey As String = ProductKeys.Sticker
     Private activation As New ActivationClock(DateTime.Today)
@@ -60,7 +61,9 @@ Public Class MainWindow
             Select Case group
                 Case "File" : entries = "New|Open|Save|Save As|Send To|Write these files to CD|Exit"
                 Case "Edit" : entries = "Undo|Rename"
-                Case "Sketch" : entries = "Rectangle|Circle"
+                Case "Sketch"
+                    entries = "Rectangle|Circle"
+                    If TabletEdition.Enabled Then entries &= "|Ink"
                 Case "Features" : entries = "Extrude|Revolve|Hole|Fillet|Chamfer|Shell|Loft"
                 Case "View" : entries = "Wireframe|Flat|Smooth|Shaded with Edges|Display Properties|Large icons|Show text labels"
                 Case "Tools" : entries = "Options"
@@ -310,6 +313,8 @@ Public Class MainWindow
             Case "SolidCraft Messenger" : command = "Messenger"
         End Select
         Select Case command
+            Case "Ink"
+                If Not Tablet Is Nothing Then Tablet.BeginInk()
             Case "New"
                 p = New PartWindow() : ShowPart(p)
             Case "Open"

@@ -30,3 +30,5 @@ src\Core\ShellLoft\Shell.vb
 src\Core\ShellLoft\ShellLoftBuilder.vb
 
 src\Core\Lan\Packet.vb
+src\Core\Tablet\DigitTemplates.vb
+src\Core\Tablet\DigitRecognizer.vb

@@ -29,3 +29,5 @@ src\App\Gags\Theatre.vb
 src\App\Lan\Service.vb
 src\App\Media\MediaLogic.vb
 src\App\Media\MediaWindow.vb
+src\App\Tablet\TabletEdition.vb
+src\App\Tablet\InputPanel.vb
