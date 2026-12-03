@@ -71,10 +71,16 @@ def main():
             def shot(name):
                 ImageGrab.grab().save(args.out/(name+'.png'))
                 say('shot '+str((args.out/(name+'-app.png')).resolve()))
+            def wait_ready(command):
+                deadline = time.monotonic() + 60
+                while say('ready') != 'True':
+                    assert time.monotonic() < deadline, 'UI did not become ready: '+command
+                    time.sleep(.1)
             def action(command):
                 # /FAST keeps the scheduled crash enabled throughout the run.
                 # Dismiss that unrelated dialog as a user would, checking that
                 # it leaves the document intact, before attempting another gag.
+                wait_ready(command)
                 deadline = time.monotonic() + 15
                 while time.monotonic() < deadline:
                     status = say('gagstatus')
@@ -88,7 +94,9 @@ def main():
                         continue
                     if status == 'ready':
                         try:
-                            return say(command)
+                            answer = say(command)
+                            wait_ready(command)
+                            return answer
                         except AssertionError as error:
                             if 'error: Action refused:' not in str(error):
                                 raise
@@ -158,8 +166,15 @@ def main():
             if args.lan:
                 menu('File > New')
                 say('lan on')
+                deadline = time.monotonic() + 30
+                while say('lan status').strip() != 'True':
+                    assert time.monotonic() < deadline, 'LAN startup did not complete'
+                    time.sleep(.1)
                 say('lan self')
-                say('wait 500')
+                deadline = time.monotonic() + 30
+                while 'wants to send you' not in say('look'):
+                    assert time.monotonic() < deadline, 'LAN offer did not arrive'
+                    time.sleep(.1)
                 say('click Accept')
                 say('wait 500')
                 say('yes')
@@ -547,6 +562,13 @@ def main():
                     (args.out/'application-crash.log').write_bytes(crash_log.read_bytes())
             except OSError as error:
                 log.write('Could not preserve application crash log: '+str(error)+'\n')
+                log.flush()
+            gl_log = Path(os.environ.get('APPDATA', ''))/'SolidCraft XP/gl.log'
+            try:
+                if gl_log.is_file():
+                    (args.out/'gl.log').write_bytes(gl_log.read_bytes())
+            except OSError as error:
+                log.write('Could not preserve GL log: '+str(error)+'\n')
                 log.flush()
             if r: r.close()
             if p.poll() is None: p.terminate()

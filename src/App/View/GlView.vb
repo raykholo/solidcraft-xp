@@ -42,7 +42,14 @@ Public Class GlView
     Public Pipes As Boolean
 
     Public Sub New()
-        GlProbe.SelectedFormat()
+        Dim started As DateTime = DateTime.UtcNow
+        Gl.BeginUiWork()
+        Try
+            GlProbe.SelectedFormat()
+        Finally
+            Gl.Log("View probe elapsed ms", DateTime.UtcNow.Subtract(started).TotalMilliseconds)
+            Gl.EndUiWork()
+        End Try
         Me.SetStyle(ControlStyles.Opaque Or ControlStyles.UserPaint Or ControlStyles.AllPaintingInWmPaint, True)
         Me.SetStyle(ControlStyles.DoubleBuffer, False)
         Me.TabStop = True
@@ -55,8 +62,11 @@ Public Class GlView
         End Get
     End Property
     Protected Overrides Sub OnHandleCreated(ByVal e As EventArgs)
-        MyBase.OnHandleCreated(e)
+        Dim started As DateTime = DateTime.UtcNow
+        Gl.BeginUiWork()
+        Gl.Log("View handle begin", "")
         Try
+            MyBase.OnHandleCreated(e)
             If Not ForceFallback Then InitializeGraphics()
         Catch ex As Exception
             Gl.Log("exception", ex.ToString())
@@ -65,6 +75,9 @@ Public Class GlView
                 Gl.wglDeleteContext(rc)
                 rc = IntPtr.Zero
             End If
+        Finally
+            Gl.Log("View handle elapsed ms", DateTime.UtcNow.Subtract(started).TotalMilliseconds)
+            Gl.EndUiWork()
         End Try
         If rc = IntPtr.Zero Then RaiseEvent GraphicsFallback("Your graphics card does not support SolidCraft XP's colour mode. Showing SolidCraft 2000 mode.")
     End Sub
@@ -328,29 +341,40 @@ Public Class GlView
             Gl.glEnd()
         Next
     End Sub
+    Private painted As Boolean
     Protected Overrides Sub OnPaint(ByVal e As PaintEventArgs)
         If Width < 1 Or Height < 1 Then Return
-        If rc = IntPtr.Zero Then
-            e.Graphics.Clear(Color.White)
-            Dim m() As Double = ViewMath.Matrix(rotation), i As Integer, k As Integer
-            For i = 0 To edges.Length - 1 Step 2
-                Dim points(1) As PointF
-                For k = 0 To 1
-                    Dim p As Integer = edges(i + k) * 3
-                    Dim v() As Double = ViewMath.Transform(m, mesh.Vertices(p) - fitBox(0), mesh.Vertices(p + 1) - fitBox(1), mesh.Vertices(p + 2) - fitBox(2))
-                    points(k) = New PointF(CSng(Width / 2 + panX + v(0) * fitBox(3)), CSng(Height / 2 - panY - v(1) * fitBox(3)))
+        Dim started As DateTime = DateTime.UtcNow
+        Gl.BeginUiWork()
+        Try
+            If rc = IntPtr.Zero Then
+                e.Graphics.Clear(Color.White)
+                Dim m() As Double = ViewMath.Matrix(rotation), i As Integer, k As Integer
+                For i = 0 To edges.Length - 1 Step 2
+                    Dim points(1) As PointF
+                    For k = 0 To 1
+                        Dim p As Integer = edges(i + k) * 3
+                        Dim v() As Double = ViewMath.Transform(m, mesh.Vertices(p) - fitBox(0), mesh.Vertices(p + 1) - fitBox(1), mesh.Vertices(p + 2) - fitBox(2))
+                        points(k) = New PointF(CSng(Width / 2 + panX + v(0) * fitBox(3)), CSng(Height / 2 - panY - v(1) * fitBox(3)))
+                    Next
+                    e.Graphics.DrawLine(Pens.Black, points(0), points(1))
                 Next
-                e.Graphics.DrawLine(Pens.Black, points(0), points(1))
-            Next
-        Else
-            Render(False) : Gl.Log("SwapBuffers", Gl.SwapBuffers(dc))
-        End If
-        If InkMode Then
-            Dim penIndex As Integer
-            For penIndex = 1 To inkTrail.Count - 1
-                e.Graphics.DrawLine(Pens.Navy, CType(inkTrail(penIndex-1), Point), CType(inkTrail(penIndex), Point))
-            Next
-        End If
+            Else
+                Render(False) : Gl.Log("SwapBuffers", Gl.SwapBuffers(dc))
+            End If
+            If InkMode Then
+                Dim penIndex As Integer
+                For penIndex = 1 To inkTrail.Count - 1
+                    e.Graphics.DrawLine(Pens.Navy, CType(inkTrail(penIndex-1), Point), CType(inkTrail(penIndex), Point))
+                Next
+            End If
+        Finally
+            If Not painted Then
+                Gl.Log("View first paint elapsed ms", DateTime.UtcNow.Subtract(started).TotalMilliseconds)
+                painted = True
+            End If
+            Gl.EndUiWork()
+        End Try
     End Sub
     Public Function Pick(ByVal x As Integer, ByVal y As Integer) As Integer Implements IPartView.Pick
         If rc = IntPtr.Zero Or x < 0 Or y < 0 Or x >= Width Or y >= Height Then Return -1

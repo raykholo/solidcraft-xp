@@ -316,7 +316,19 @@ Public Class MainWindow
             Case "Ink"
                 If Not Tablet Is Nothing Then Tablet.BeginInk()
             Case "New"
-                p = New PartWindow() : ShowPart(p)
+                Dim started As DateTime = DateTime.UtcNow
+                Gl.BeginUiWork()
+                Gl.Log("File New begin", "")
+                Try
+                    p = New PartWindow()
+                    Gl.Log("File New construct elapsed ms", DateTime.UtcNow.Subtract(started).TotalMilliseconds)
+                    ShowPart(p)
+                    ' Complete the initial shaded paint before reporting this work idle.
+                    p.ViewControl.Update()
+                Finally
+                    Gl.Log("File New total elapsed ms", DateTime.UtcNow.Subtract(started).TotalMilliseconds)
+                    Gl.EndUiWork()
+                End Try
             Case "Open"
                 Dim d As New OpenFileDialog() : d.Filter = "SolidCraft parts|*.scxp;*.sc2;*.sc98"
                 If d.ShowDialog(Me) = DialogResult.OK Then OpenPart(d.FileName)
