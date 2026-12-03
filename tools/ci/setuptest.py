@@ -77,9 +77,10 @@ if len(boxes) != 5:
     raise RuntimeError("Expected five Product Key boxes")
 for box, group in zip(sorted(boxes, key=left), "BQ2XP-FMTKY-RT3DC-PW7GX-9HV4J".split("-")):
     # SetWindowText can't set another process's control; WM_SETTEXT is marshalled across processes.
-    user32.SendMessageW(box, 0x000C, 0, ctypes.c_wchar_p(group))
+    text = ctypes.create_unicode_buffer(group)
+    user32.SendMessageW(box, 0x000C, 0, ctypes.addressof(text))
     buf = ctypes.create_unicode_buffer(8)
-    user32.SendMessageW(box, 0x000D, len(buf), buf)
+    user32.SendMessageW(box, 0x000D, len(buf), ctypes.addressof(buf))
     if buf.value != group:
         raise RuntimeError("Product Key box kept %r instead of %r" % (buf.value, group))
 shot("setup-product-key", wizard())
