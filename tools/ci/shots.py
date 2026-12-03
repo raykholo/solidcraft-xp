@@ -68,10 +68,10 @@ def main():
                         time.sleep(.1)
                 time.sleep(.35)
                 # EnumWindows returns topmost first: dialogs get their own HWND.
-                # Main scenes render only the main HWND; no desktop crop can
+                # Main scenes also render overlapping process companions; no desktop crop can
                 # introduce owner-window pixels into a dialog or its margin.
                 target = hwnd if name in ('main-meadow', 'calvin-bracket', 'burn-to-cd') else windows(process.pid)[0]
-                shot(args.out, name, target)
+                shot(args.out, name, target, companions=(target == hwnd))
             finally:
                 if remote:
                     remote.close()

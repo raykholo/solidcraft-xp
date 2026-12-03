@@ -2,7 +2,7 @@
 import ctypes
 from ctypes import wintypes
 import time
-from PIL import Image, ImageDraw, ImageGrab
+from PIL import Image, ImageDraw, ImageGrab, ImageChops
 import struct
 user32 = ctypes.windll.user32
 # Declare pointer-sized handles explicitly: CI runs 64-bit Python.
@@ -104,7 +104,7 @@ gdi32.GetRegionData.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.c_void_p
 gdi32.GetRegionData.restype = wintypes.DWORD
 
 
-def framed_window(window, hwnd):
+def window_mask(window, hwnd):
     region = gdi32.CreateRectRgn(0, 0, 0, 0)
     mask = None
     try:
@@ -125,17 +125,47 @@ def framed_window(window, hwnd):
                     draw.rectangle((left, top, right - 1, bottom - 1), fill=255)
     finally:
         gdi32.DeleteObject(region)
+    return mask
+
+
+def framed_window(window, hwnd, companions=False):
     canvas = Image.new("RGB", (window.width + 32, window.height + 32), "#3A6EA5")
+    mask = window_mask(window, hwnd)
     canvas.paste(window, (16, 16), mask)
+    if companions:
+        bounds = wintypes.RECT()
+        if not user32.GetWindowRect(hwnd, ctypes.byref(bounds)):
+            raise ctypes.WinError()
+        process = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(process))
+        # EnumWindows enumerates top to bottom. Replay the other surfaces in
+        # reverse order, clipping to the main rectangle to keep its flat frame.
+        for other in reversed(process_windows(process.value)):
+            if other == hwnd:
+                continue
+            rect = wintypes.RECT()
+            if not user32.GetWindowRect(other, ctypes.byref(rect)):
+                raise ctypes.WinError()
+            left, top = max(bounds.left, rect.left), max(bounds.top, rect.top)
+            right, bottom = min(bounds.right, rect.right), min(bounds.bottom, rect.bottom)
+            if right <= left or bottom <= top:
+                continue
+            overlay = render_window(other, transparency=True)
+            region = window_mask(overlay, other)
+            if region is not None:
+                overlay.putalpha(ImageChops.multiply(overlay.getchannel("A"), region))
+            overlay = overlay.crop((left - rect.left, top - rect.top,
+                                    right - rect.left, bottom - rect.top))
+            canvas.paste(overlay, (16 + left - bounds.left, 16 + top - bounds.top), overlay)
     return canvas
 
 
-def shot(out, name, hwnd=None):
+def shot(out, name, hwnd=None, companions=False):
     # Desktop images are diagnostics only. Named release captures always render
-    # exactly one HWND, never pixels from the desktop or an underlying owner.
+    # the requested HWND plus optional process companions, never desktop pixels.
     ImageGrab.grab().save(out / f"screen-{name}.png")
     if hwnd is not None:
-        canvas = framed_window(render_window(hwnd), hwnd)
+        canvas = framed_window(render_window(hwnd), hwnd, companions)
         canvas.save(out / f"{name}.png")
     print(f"screenshot {name if hwnd else 'screen-' + name}.png", flush=True)
 
@@ -161,27 +191,63 @@ user32.SetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPCWSTR]
 user32.SetWindowTextW.restype = wintypes.BOOL
 
 
-def render_window(hwnd):
+user32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
+user32.GetWindowLongW.restype = wintypes.LONG
+user32.GetLayeredWindowAttributes.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD),
+                                            ctypes.POINTER(wintypes.BYTE), ctypes.POINTER(wintypes.DWORD)]
+user32.GetLayeredWindowAttributes.restype = wintypes.BOOL
+gdi32.CreateDIBSection.argtypes = [wintypes.HDC, ctypes.c_void_p, wintypes.UINT,
+                                   ctypes.POINTER(ctypes.c_void_p), wintypes.HANDLE, wintypes.DWORD]
+gdi32.CreateDIBSection.restype = wintypes.HBITMAP
+gdi32.GdiFlush.argtypes = []
+gdi32.GdiFlush.restype = wintypes.BOOL
+gdi32.PatBlt.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                        ctypes.c_int, wintypes.DWORD]
+gdi32.PatBlt.restype = wintypes.BOOL
+
+
+def render_window(hwnd, transparency=False):
     rect = wintypes.RECT()
     if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
         raise ctypes.WinError()
     width, height = rect.right - rect.left, rect.bottom - rect.top
     dc = user32.GetDC(hwnd)
     mem = gdi32.CreateCompatibleDC(dc)
-    bitmap = gdi32.CreateCompatibleBitmap(dc, width, height)
+    # A 32-bit DIB is essential: a display-compatible bitmap may discard alpha.
+    info = ctypes.create_string_buffer(struct.pack(
+        "<IiiHHIIiiII", 40, width, -height, 1, 32, 0, 0, 0, 0, 0, 0))
+    bits = ctypes.c_void_p()
+    bitmap = gdi32.CreateDIBSection(dc, info, 0, ctypes.byref(bits), None, 0)
     old = gdi32.SelectObject(mem, bitmap)
     try:
+        if not gdi32.PatBlt(mem, 0, 0, width, height, 0x00000042):  # BLACKNESS
+            raise ctypes.WinError()
         if not user32.PrintWindow(hwnd, mem, 2):  # PW_RENDERFULLCONTENT
             raise ctypes.WinError()
         gdi32.SelectObject(mem, old)
-        # BITMAPINFOHEADER: top-down, 32-bit uncompressed BGRX pixels.
-        import struct
-        info = ctypes.create_string_buffer(struct.pack(
-            "<IiiHHIIiiII", 40, width, -height, 1, 32, 0, 0, 0, 0, 0, 0))
-        pixels = ctypes.create_string_buffer(width * height * 4)
-        if gdi32.GetDIBits(mem, bitmap, 0, height, pixels, info, 0) != height:
-            raise ctypes.WinError()
-        window = Image.frombytes("RGB", (width, height), pixels.raw, "raw", "BGRX")
+        gdi32.GdiFlush()
+        pixels = ctypes.string_at(bits, width * height * 4)
+        window = Image.frombytes("RGB", (width, height), pixels, "raw", "BGRX")
+        if not transparency:
+            return window
+        window = window.convert("RGBA")
+        if user32.GetWindowLongW(hwnd, -20) & 0x80000:  # WS_EX_LAYERED
+            key, alpha, flags = wintypes.DWORD(), wintypes.BYTE(), wintypes.DWORD()
+            if user32.GetLayeredWindowAttributes(hwnd, ctypes.byref(key),
+                                                 ctypes.byref(alpha), ctypes.byref(flags)):
+                # WinForms TransparencyKey balloons use LWA_COLORKEY, not
+                # UpdateLayeredWindow's per-pixel alpha surface.
+                rgb = (key.value & 255, (key.value >> 8) & 255, (key.value >> 16) & 255)
+                opacity = alpha.value if flags.value & 2 else 255
+                window.putdata([(*pixel[:3], 0 if flags.value & 1 and pixel[:3] == rgb else opacity)
+                                for pixel in window.getdata()])
+            else:
+                # UpdateLayeredWindow surfaces contain premultiplied BGRA.
+                # The app supplies its own bitmap when WM_PRINT is requested.
+                window = Image.frombytes("RGBa", (width, height), pixels,
+                                         "raw", "BGRa").convert("RGBA")
+                if window.getchannel("A").getextrema()[1] == 0:
+                    raise RuntimeError("Layered window did not supply an alpha bitmap")
         return window
     finally:
         gdi32.SelectObject(mem, old)
