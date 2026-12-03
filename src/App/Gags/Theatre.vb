@@ -23,7 +23,7 @@ Public Class SplashWindow
   Dim editionLabel As New Label() : editionLabel.Text = edition : editionLabel.Font = New Font("Arial", 14)
   editionLabel.SetBounds(150, 90, 330, 30)
   If edition = "Home Edition" Then editionLabel.ForeColor = Color.Green Else editionLabel.ForeColor = Color.DarkOrange
-  Dim checking As New Label() : checking.Text = "Checking for the .NET Framework 1.1..." : checking.SetBounds(20, 155, 430, 25)
+  Dim checking As New Label() : checking.Text = "Checking for the .NET Framework 1.1..." : checking.Font = New Font("Tahoma", 8) : checking.ForeColor = SystemColors.ControlText : checking.SetBounds(20, 155, 480, 20)
   label.Controls.Add(editionLabel) : label.Controls.Add(checking)
   progress.Dock = DockStyle.Bottom : Controls.Add(label) : Controls.Add(progress)
   clock.Interval = 15 : AddHandler clock.Tick, AddressOf Tick : clock.Start()

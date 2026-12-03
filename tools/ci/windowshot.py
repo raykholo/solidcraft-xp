@@ -93,7 +93,7 @@ def click(text):
         raise ctypes.WinError()
 
 
-def shot(out, name, hwnd=None, overlays=()):
+def shot(out, name, hwnd=None, overlays=(), screen_region=False):
     screen_name = "screen-" + name
     ImageGrab.grab().save(out / f"{screen_name}.png")
     if hwnd is not None:
@@ -101,6 +101,32 @@ def shot(out, name, hwnd=None, overlays=()):
         if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
             raise ctypes.WinError()
         width, height = rect.right - rect.left, rect.bottom - rect.top
+        if screen_region:
+            # Capture the desktop compositor, including per-pixel alpha windows
+            # and notification forms which PrintWindow cannot reproduce.
+            owner_pid = wintypes.DWORD()
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner_pid))
+            # Refuse a contaminated capture if another topmost application
+            # covers any of the requested region. EnumWindows is in Z order.
+            for other in windows():
+                if other == hwnd:
+                    break
+                if not user32.IsWindowVisible(other):
+                    continue
+                other_pid = wintypes.DWORD()
+                user32.GetWindowThreadProcessId(other, ctypes.byref(other_pid))
+                bounds = wintypes.RECT()
+                user32.GetWindowRect(other, ctypes.byref(bounds))
+                if (other_pid.value != owner_pid.value
+                        and max(rect.left, bounds.left) < min(rect.right, bounds.right)
+                        and max(rect.top, bounds.top) < min(rect.bottom, bounds.bottom)):
+                    raise RuntimeError("Another application overlaps screenshot " + name)
+            window = ImageGrab.grab(bbox=(rect.left, rect.top, rect.right, rect.bottom))
+            canvas = Image.new("RGB", (width + 32, height + 32), "#3A6EA5")
+            canvas.paste(window, (16, 16))
+            canvas.save(out / f"{name}.png")
+            print(f"screenshot {name}.png", flush=True)
+            return
         dc = user32.GetDC(hwnd)
         mem = gdi32.CreateCompatibleDC(dc)
         bitmap = gdi32.CreateCompatibleBitmap(dc, width, height)

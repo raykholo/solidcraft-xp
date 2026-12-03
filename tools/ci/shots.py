@@ -47,16 +47,30 @@ def main():
                     return (rect.right - rect.left) * (rect.bottom - rect.top)
                 hwnd = max(windows(process.pid), key=area)
                 user.ShowWindow(hwnd, 9)
-                user.SetWindowPos(hwnd, 0, max(0, (user.GetSystemMetrics(0) - 1024) // 2),
+                user.SetWindowPos(hwnd, -1, max(0, (user.GetSystemMetrics(0) - 1024) // 2),
                                   max(0, (user.GetSystemMetrics(1) - 768) // 2), 1024, 768, 0x0040)
                 user.SetForegroundWindow(hwnd)
+                # Keep the entire app above the runner console. Owned layered
+                # windows and balloons remain above this topmost owner.
+                time.sleep(.5)
                 if command:
                     remote.say(command)
+                if name == 'burn-to-cd':
+                    deadline = time.monotonic() + 120
+                    while True:
+                        balloon = remote.say('balloon')
+                        if 'files waiting to be written to the cd' in balloon.lower():
+                            break
+                        if time.monotonic() >= deadline:
+                            raise RuntimeError('CD balloon did not appear: ' + balloon)
+                        if balloon:
+                            remote.say('dismiss balloon ' + balloon)
+                        time.sleep(.1)
                 time.sleep(.35)
                 # EnumWindows returns topmost first: dialogs get their own frame;
                 # Calvin and the CD balloon are part of the main scene.
                 target = hwnd if name in ('main-meadow', 'calvin-bracket', 'burn-to-cd') else windows(process.pid)[0]
-                shot(args.out, name, target, windows(process.pid) if name == 'calvin-bracket' else ())
+                shot(args.out, name, target, screen_region=True)
             finally:
                 if remote:
                     remote.close()

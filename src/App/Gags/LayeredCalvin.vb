@@ -50,6 +50,7 @@ Public Class LayeredCalvin
  Private frame As Integer
  Private clock As New Timer()
  Public Sub New()
+  StartPosition = FormStartPosition.Manual
   FormBorderStyle = FormBorderStyle.None : TopMost = True : ShowInTaskbar = False : Size = New Size(96, 96)
   clock.Interval = 100 : AddHandler clock.Tick, AddressOf Tick
  End Sub

@@ -26,7 +26,7 @@ Public Class MainWindow
     Private tasks As New GradientPanel()
     Private WithEvents paneTimer As New Timer()
     Private paneTargets As New Hashtable()
-    Private tools As New ToolBar()
+    Private tools As New OpaqueToolBar()
     Private remote As RemoteControl
     Private childMin As PaintedMenu
     Private childRestore As PaintedMenu
@@ -453,7 +453,7 @@ Public Class MainWindow
         Next
         part.Location = New Point(cascadeIndex * 24, cascadeIndex * 24)
         cascadeIndex = (cascadeIndex + 1) Mod 3
-        If Not GagHost.StartupComplete Then part.WindowState = FormWindowState.Maximized
+        part.WindowState = FormWindowState.Maximized
         part.Show()
     End Sub
     Public Sub OpenPart(ByVal file As String)
@@ -763,5 +763,24 @@ Public Class MainWindow
         GagHost.Dispose()
         WriteSettings()
         If Not remote Is Nothing Then remote.StopListening()
+    End Sub
+End Class
+
+' The native flat toolbar otherwise lets the parent erase its background.
+' Our skinned MDI parent does not paint that child rectangle.
+Public Class OpaqueToolBar
+    Inherits ToolBar
+    Protected Overrides Sub WndProc(ByRef message As Message)
+        If message.Msg = &H14 Then
+            Dim surface As Graphics = Graphics.FromHdc(message.WParam)
+            Try
+                surface.Clear(SystemColors.Control)
+            Finally
+                surface.Dispose()
+            End Try
+            message.Result = New IntPtr(1)
+            Return
+        End If
+        MyBase.WndProc(message)
     End Sub
 End Class
