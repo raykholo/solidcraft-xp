@@ -264,7 +264,7 @@ Public Class RemoteControl
             ElseIf line.StartsWith("window ") Then
                 Dim words() As String = line.Split(" "c)
                 If words.Length <> 3 Then Throw New ArgumentException("window main|part state|maximize|minimize|restore")
-                Dim target As Form = host
+                Dim target As SkinForm = host
                 If words(1) = "part" Then
                     target = host.TryPart()
                 ElseIf words(1) <> "main" Then

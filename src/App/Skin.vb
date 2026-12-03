@@ -4,6 +4,36 @@ Imports System.Drawing.Drawing2D
 Imports System.Windows.Forms
 Public Class SkinForm
     Inherits Form
+    ' Filling an MDI client is our maximized presentation. Native MDI
+    ' maximization creates a parent menu even when Form.Menu is Nothing.
+    Private fillingClient As Boolean
+    Private normalBounds As Rectangle
+    Public Shadows Property WindowState() As FormWindowState
+        Get
+            If fillingClient And MyBase.WindowState <> FormWindowState.Minimized Then Return FormWindowState.Maximized
+            Return MyBase.WindowState
+        End Get
+        Set(ByVal value As FormWindowState)
+            If Not IsMdiChild Then
+                MyBase.WindowState = value
+                Return
+            End If
+            If value = FormWindowState.Maximized Then
+                If Not fillingClient Then normalBounds = Bounds
+                MyBase.WindowState = FormWindowState.Normal
+                fillingClient = True
+                Dock = DockStyle.Fill
+                BringToFront()
+            Else
+                Dock = DockStyle.None
+                If fillingClient Then
+                    fillingClient = False
+                    Bounds = normalBounds
+                End If
+                MyBase.WindowState = value
+            End If
+        End Set
+    End Property
     Public Shared Theme As String = "Meadow Blue"
     Public Shared Function Accent() As Color
         Select Case Theme
@@ -32,10 +62,8 @@ Public Class SkinForm
             ControlBox = True
             FormBorderStyle = FormBorderStyle.Sizable : Padding = New Padding(0) : Region = Nothing
         Else
-            ' A maximized MDI child with ControlBox=True makes WinForms attach
-            ' a native menu containing its icon and caption buttons to the parent,
-            ' even when the child is borderless and the parent has no Menu.
-            ' Our painted caption and command bar already provide those buttons.
+            ' Caption controls belong to the skin; children fill rather than
+            ' entering the native maximized MDI state.
             ControlBox = Not IsMdiChild
             FormBorderStyle = FormBorderStyle.None : Padding = New Padding(4, CaptionHeight, 4, 4)
         End If
@@ -113,6 +141,18 @@ Public Class SkinForm
         End If
     End Sub
     Protected Overrides Sub WndProc(ByRef m As Message)
+        ' Classic caption buttons and system-menu commands must use the
+        ' same fill/restore path as the painted caption and remote commands.
+        If m.Msg = &H112 And IsMdiChild Then
+            Dim command As Long = m.WParam.ToInt64() And &HFFF0L
+            If command = &HF030 Then
+                WindowState = FormWindowState.Maximized : Return
+            ElseIf command = &HF120 Then
+                WindowState = FormWindowState.Normal : Return
+            ElseIf command = &HF020 Then
+                WindowState = FormWindowState.Minimized : Return
+            End If
+        End If
         MyBase.WndProc(m)
         If m.Msg = &H84 And Theme <> "SolidCraft Classic" Then
             Dim p As Point = PointToClient(MousePosition)

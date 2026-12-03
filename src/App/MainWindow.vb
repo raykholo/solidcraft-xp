@@ -14,7 +14,9 @@ Public Class MainWindow
     Public GagHost As GagController
     Public ProductKey As String = ProductKeys.Sticker
     Private activation As New ActivationClock(DateTime.Today)
-    Private menus As New MainMenu()
+    ' Menu data is never assigned to Form.Menu. The painted buttons open
+    ' owner-drawn ContextMenu popups, including their original command items.
+    Private menus As New ContextMenu()
     Private commandBar As New Panel()
     Public Shared IdleMinutes As Integer = 5
     Public Recent As New ArrayList()
@@ -170,6 +172,9 @@ Public Class MainWindow
     Private Sub OpenCommandMenu(ByVal sender As Object, ByVal e As EventArgs)
         Dim b As Button = CType(sender, Button), popup As New ContextMenu()
         Dim parent As MenuItem = CType(b.Tag, MenuItem)
+        If parent Is childMin Or parent Is childRestore Or parent Is childClose Then
+            parent.PerformClick() : popup.Dispose() : Return
+        End If
         While parent.MenuItems.Count > 0
             popup.MenuItems.Add(parent.MenuItems(0))
         End While
@@ -254,8 +259,12 @@ Public Class MainWindow
             group.Top = y : y += group.Height + 8
         Next
         Dim merged As Boolean = Not ActiveMdiChild Is Nothing
-        If merged Then merged = ActiveMdiChild.WindowState = FormWindowState.Maximized
+        If merged Then merged = CType(ActiveMdiChild, SkinForm).WindowState = FormWindowState.Maximized
         childMin.Visible = merged : childRestore.Visible = merged : childClose.Visible = merged
+        Dim menuButton As Control
+        For Each menuButton In commandBar.Controls
+            menuButton.Visible = CType(menuButton.Tag, MenuItem).Visible
+        Next
         Dim p As PartWindow = TryPart(), f As Feature = Nothing
         If Not p Is Nothing AndAlso Not p.Tree.SelectedNode Is Nothing Then f = CType(p.Tree.SelectedNode.Tag, Feature)
         For Each group In tasks.Controls
@@ -508,13 +517,13 @@ Public Class MainWindow
         If sender Is childClose Then
             ActiveMdiChild.Close()
         ElseIf sender Is childRestore Then
-            ActiveMdiChild.WindowState = FormWindowState.Normal
+            CType(ActiveMdiChild, SkinForm).WindowState = FormWindowState.Normal
         Else
-            ActiveMdiChild.WindowState = FormWindowState.Minimized
+            CType(ActiveMdiChild, SkinForm).WindowState = FormWindowState.Minimized
         End If
     End Sub
     Private Sub TaskClick(ByVal sender As Object, ByVal e As EventArgs)
-        Dim child As Form = CType(CType(sender, Control).Tag, Form)
+        Dim child As SkinForm = CType(CType(sender, Control).Tag, SkinForm)
         If child Is ActiveMdiChild And child.WindowState <> FormWindowState.Minimized Then
             child.WindowState = FormWindowState.Minimized
         Else
