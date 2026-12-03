@@ -295,6 +295,8 @@ Public Class MessengerWindow
  Inherits Form
  Private contacts As New ContactList()
  Private state As New MessengerState(2002)
+ Private WithEvents refreshLan As New Timer()
+ Private addresses As New ArrayList()
  Public Sub New()
   Text = "SolidCraft Messenger" : Size = New Size(300, 340)
   contacts.Dock = DockStyle.Fill : Controls.Add(contacts)
@@ -304,13 +306,52 @@ Public Class MessengerWindow
   For i = 0 To state.Contacts.Length - 1
    contacts.Items.Add(state.Contacts(i) & " - " & state.Statuses(i))
   Next
+  Dim sendPart As New Button(), nudgePart As New Button()
+  sendPart.Text = "Send a part" : sendPart.Dock = DockStyle.Bottom
+  nudgePart.Text = "Nudge" : nudgePart.Dock = DockStyle.Bottom
+  Controls.Add(sendPart) : Controls.Add(nudgePart)
+  AddHandler sendPart.Click, AddressOf SendLan
+  AddHandler nudgePart.Click, AddressOf NudgeLan
+  refreshLan.Interval = 2000 : refreshLan.Start()
   AddHandler contacts.DoubleClick, AddressOf Chat
+ End Sub
+ Private Sub RefreshPeers(ByVal sender As Object, ByVal e As EventArgs) Handles refreshLan.Tick
+  If Not TypeOf Owner Is MainWindow Then Return
+  Dim service As LanService = CType(Owner, MainWindow).NetworkMessenger
+  Dim selected As Integer = contacts.SelectedIndex
+  While contacts.Items.Count > state.Contacts.Length
+   contacts.Items.RemoveAt(contacts.Items.Count - 1)
+  End While
+  addresses.Clear()
+  Dim key As Object
+  For Each key In service.Peers.Keys
+   addresses.Add(CStr(key)) : contacts.Items.Add(CStr(service.Peers(key)) & " - Online")
+  Next
+  If selected < contacts.Items.Count Then contacts.SelectedIndex = selected
+ End Sub
+ Private Sub SendLan(ByVal sender As Object, ByVal e As EventArgs)
+  SendToPeer(3)
+ End Sub
+ Private Sub NudgeLan(ByVal sender As Object, ByVal e As EventArgs)
+  SendToPeer(2)
+ End Sub
+ Private Sub SendToPeer(ByVal kind As Byte)
+  Dim index As Integer = contacts.SelectedIndex - state.Contacts.Length
+  If index < 0 Or index >= addresses.Count Then Return
+  Try
+   CType(Owner, MainWindow).NetworkMessenger.Send(CStr(addresses(index)), kind)
+  Catch ex As Exception
+   MessageBox.Show(Me, ex.Message, "Messenger")
+  End Try
+ End Sub
+ Protected Overrides Sub OnClosed(ByVal e As EventArgs)
+  refreshLan.Stop() : refreshLan.Dispose() : MyBase.OnClosed(e)
  End Sub
  Private Sub CloseContacts(ByVal sender As Object, ByVal e As EventArgs)
   Close()
  End Sub
  Private Sub Chat(ByVal sender As Object, ByVal e As EventArgs)
-  If contacts.SelectedIndex < 0 Then Return
+  If contacts.SelectedIndex < 0 Or contacts.SelectedIndex >= state.Contacts.Length Then Return
   Dim chat As New ChatWindow(state, contacts.SelectedIndex, Me.Owner)
   chat.Show(Me)
  End Sub
