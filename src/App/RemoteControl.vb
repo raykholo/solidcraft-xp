@@ -238,6 +238,12 @@ Public Class RemoteControl
             ElseIf line = "gagstatus" Then
                 answer = host.GagHost.BlockingReason()
                 If answer = "" Then answer = "ready"
+            ElseIf line.StartsWith("dismiss balloon ") Then
+                answer = "changed"
+                If host.GagHost.Balloons.CurrentText = line.Substring(16) Then
+                    host.GagHost.Balloons.Dismiss(Me, EventArgs.Empty)
+                    answer = "dismissed"
+                End If
             ElseIf line = "balloon" Then
                 answer = host.GagHost.Balloons.CurrentText
             ElseIf line = "calvincooldown" Then
@@ -255,6 +261,8 @@ Public Class RemoteControl
             ElseIf line.StartsWith("view ") Then
                 If host.TryPart() Is Nothing Then Throw New InvalidOperationException("No active part")
                 answer = New ViewRemote(host.TryPart().ViewControl).Execute(line.Substring(5))
+            ElseIf line = "cdpath" Then
+                answer = host.CdFolder()
             ElseIf line = "document" Then
                 If host.TryPart() Is Nothing Then Throw New InvalidOperationException("No active part")
                 answer = host.TryPart().Model.Title
@@ -309,6 +317,11 @@ Public Class RemoteControl
             If line.StartsWith("gag ") Or line.StartsWith("menu ") Then
                 If Not host.GagHost.CanFire() Then Throw New InvalidOperationException("Action refused: " & host.GagHost.BlockingReason())
             End If
+            If line.StartsWith("menu ") AndAlso line.Substring(line.LastIndexOf(">"c) + 1).Trim() = "CD Drive" Then
+                ' This action has no modal UI. Report errors before acknowledging it.
+                host.Execute("CD Drive")
+                Reply("ok") : replied = True : Return
+            End If
             Reply(answer) : replied = True
             If line = "crash real" Then
                 Throw New InvalidOperationException("Forced remote exception.")
@@ -338,6 +351,8 @@ Public Class RemoteControl
                     Case "enter", "tab", "esc", "escape", "left", "right", "up", "down", "f5" : key = "{" & key & "}"
                 End Select
                 SendKeys.Send(key)
+            ElseIf line = "click dismiss balloon" Then
+                host.GagHost.Balloons.Dismiss(Me, EventArgs.Empty)
             ElseIf line = "click balloon" Then
                 host.GagHost.Balloons.Clicked(Me, EventArgs.Empty)
             ElseIf line.StartsWith("click ") Or line.StartsWith("doubleclick ") Or line.StartsWith("rightclick ") Then

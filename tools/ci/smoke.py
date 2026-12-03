@@ -98,6 +98,22 @@ def main():
             def menu(path): action('menu '+path)
             def click(label): say('click '+label)
             def gag(name): action('gag '+name)
+            def scan_report():
+                title = say('document')
+                gag('scan')
+                deadline = time.monotonic() + 15
+                report = ''
+                while time.monotonic() < deadline:
+                    report = say('look')
+                    # Modal actions acknowledge before showing their window so
+                    # remote can dismiss them. Wait for this part's complete
+                    # report, without accepting absent counts as zero or reading
+                    # a cached report for the previously scanned document.
+                    if ('Scan this part - '+title in report and
+                            re.search(r'\b\d+ viruses found\. \d+ open edges\. \d+ inside-out faces\. \d+ features with rebuild errors\.', report)):
+                        return report
+                    time.sleep(.1)
+                raise AssertionError('Scan report did not appear for '+title+'\n'+report)
             def dismiss_startup(expect_activation=False):
                 saw_activation = False
                 deadline = time.monotonic() + 30
@@ -331,8 +347,7 @@ def main():
             assert 'error' not in after.lower(), after
             # The contract's clean scan is of a known-good sample part.
             openpart(root/'samples/Filleted Plate.sc2')
-            gag('scan')
-            report = say('look')
+            report = scan_report()
             contains(report,'0 viruses found. 0 open edges. 0 inside-out faces. 0 features with rebuild errors.')
             click('OK')
             gag('messenger'); contains(say('balloon'),'signed in')
@@ -348,6 +363,20 @@ def main():
             click('Cancel')  # Close chat before continuing with document commands.
             click('Close')   # Close the contacts window too.
             menu('File > Send To > CD Drive')
+            staged = Path(say('cdpath'))
+            staged_part = staged/'Part.scxp'
+            staged_stl = staged/'Part.stl'
+            assert staged_part.is_file() and staged_stl.is_file(), staged
+            import xml.etree.ElementTree as ET
+            staged_features = [(int(n.attrib['kind']), n.attrib['name'])
+                               for n in ET.parse(staged_part).getroot().findall('{urn:solidcraft-xp:part:1}feature')]
+            expected_staged = [(int(line.split(' ', 1)[0]), line.split(' ', 1)[1])
+                               for line in say('features').splitlines() if line.strip()]
+            assert staged_features == expected_staged, (staged_features, expected_staged)
+            import struct
+            stl_data = staged_stl.read_bytes()
+            assert len(stl_data) >= 84 and stl_data.startswith(b'SolidCraft XP STL ')
+            assert len(stl_data) == 84 + 50 * struct.unpack_from('<I', stl_data, 80)[0]
             # Notifications queue and remain visible for ten seconds. Let the
             # earlier sign-in and startup messages finish instead of assuming
             # the CD notification replaces the currently visible balloon.
@@ -358,6 +387,10 @@ def main():
                 cd_balloon = action('balloon')
                 if 'files waiting to be written to the cd' in cd_balloon.lower():
                     break
+                if cd_balloon:
+                    # Close the preceding toast without activating its tour,
+                    # update or other action. The next queued notice keeps its turn.
+                    say('dismiss balloon '+cd_balloon)
                 time.sleep(.2)
             contains(cd_balloon,'waiting')
             contains(cd_balloon,'You have files waiting to be written to the CD.')
@@ -368,8 +401,7 @@ def main():
                 assert say('features') == before, 'Crash gag changed part'
             # Broken mesh and letter/undo/refusal paths must be observable.
             openpart(root/'tests/fixtures/invalid/broken.scxp')
-            gag('scan')
-            report = say('look')
+            report = scan_report()
             match = re.search(r'(\d+) open edges', report)
             assert match and int(match[1]) > 0, report
             click('OK')
@@ -503,6 +535,10 @@ def main():
             dismiss_startup()
             openpart(saved[-1]); assert 'error' not in say('features').lower()
             assert say('features') == expected_recovery_features, 'Recovered part differs from crashed part'
+        except BaseException:
+            log.write('Process exit status at failure: '+str(p.poll())+'\n')
+            log.flush()
+            raise
         finally:
             # Keep real exception evidence even when the process exits before a reply.
             crash_log = Path(os.environ.get('APPDATA', ''))/'SolidCraft XP/crash.log'

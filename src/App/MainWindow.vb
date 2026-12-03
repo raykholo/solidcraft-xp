@@ -694,7 +694,7 @@ Public Class MainWindow
         Dim openEdges As Integer = 0, insideOut As Integer = 0
         openEdges = MeshCheck.OpenEdgeCount(part.Result.Mesh)
         insideOut = MeshCheck.InsideOutFaceCount(part.Result.Mesh)
-        MessageBox.Show(Me, SecurityState.ScanReport(openEdges, insideOut, part.Result.Errors.Count))
+        MessageBox.Show(Me, SecurityState.ScanReport(openEdges, insideOut, part.Result.Errors.Count), "Scan this part - " & part.Model.Title)
         GagHost.Security.VirusProtection = True
     End Sub
     Public Function CdFolder() As String
@@ -703,7 +703,7 @@ Public Class MainWindow
     End Function
     Private Sub SendToCd()
         Dim part As PartWindow = TryPart()
-        If part Is Nothing Then Return
+        If part Is Nothing Then Throw New InvalidOperationException("Open a part before sending it to CD Drive.")
         Dim folder As String = CdFolder()
         Directory.CreateDirectory(folder)
         PartFile.Save(part.Model, Path.Combine(folder, "Part.scxp"))
