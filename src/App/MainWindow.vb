@@ -125,8 +125,9 @@ Public Class MainWindow
     End Sub
     Private Declare Function GetMenu Lib "user32.dll" (ByVal window As IntPtr) As IntPtr
     Public Function HasNativeControlRow() As Boolean
-        ' The skin begins at client y=0. A native MDI menu would push it down.
-        Return GetMenu(Handle) <> IntPtr.Zero Or PointToScreen(Point.Empty).Y <> Top
+        ' Windows draws a maximized MDI child's icon and buttons only in a native menu bar; the form keeps a thin
+        ' native sizing border, so the client origin is never at Top and can't be the test.
+        Return GetMenu(Handle) <> IntPtr.Zero
     End Function
     Public Function MenuRowItems() As String
         Dim result As String = "", button As Control
