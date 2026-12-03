@@ -14,7 +14,8 @@ if (-not $SkipSmoke) {
 }
 if (-not $Release -and -not $Screenshots) { return }
 # Install Inno Setup 5.6.1 in the runner image; never substitute a newer version.
-$iscc = (Get-Command ISCC.exe -ErrorAction Stop).Source
+$iscc = "C:/is5/ISCC.exe"
+if (-not (Test-Path $iscc)) { $iscc = (Get-Command ISCC.exe -ErrorAction Stop).Source }
 if ((Get-Item $iscc).VersionInfo.FileVersion -notlike "5.6.1*") {
     throw "Inno Setup 5.6.1 is required"
 }

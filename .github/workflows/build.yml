@@ -1,5 +1,7 @@
 name: Build
 on: [push, pull_request]
+env:
+  INNO_SHA256: 27D49E9BC769E9D1B214C153011978DB90DC01C2ACD1DDCD9ED7B3FE3B96B538
 jobs:
   linux:
     runs-on: ubuntu-latest
@@ -33,9 +35,14 @@ jobs:
         if: always()
         shell: powershell
         run: |
-          choco install innosetup --version=5.6.1 --allow-downgrade --yes --no-progress
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          "C:/Program Files (x86)/Inno Setup 5" | Out-File -FilePath $env:GITHUB_PATH -Append
+          $ProgressPreference = "SilentlyContinue"
+          New-Item -ItemType Directory -Force .lane | Out-Null
+          Invoke-WebRequest "https://files.jrsoftware.org/is/5/innosetup-5.6.1-unicode.exe" -OutFile .lane/is5.exe
+          if ((Get-FileHash .lane/is5.exe -Algorithm SHA256).Hash -ne $env:INNO_SHA256) { throw "Inno Setup download doesn't match its checksum" }
+          $installer = Start-Process .lane/is5.exe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=C:\is5" -Wait -PassThru
+          if ($installer.ExitCode -ne 0) { throw "Inno Setup installation failed: $($installer.ExitCode)" }
+          if (!(Test-Path C:/is5/ISCC.exe)) { throw "Inno Setup compiler was not installed" }
+          "C:/is5" | Out-File -FilePath $env:GITHUB_PATH -Append
       - name: Capture and verify setup wizard
         if: always()
         shell: powershell

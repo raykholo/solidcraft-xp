@@ -2,7 +2,8 @@
 import ctypes
 from ctypes import wintypes
 import time
-from PIL import Image, ImageGrab
+from PIL import Image, ImageDraw, ImageGrab
+import struct
 user32 = ctypes.windll.user32
 # Declare pointer-sized handles explicitly: CI runs 64-bit Python.
 gdi32 = ctypes.windll.gdi32
@@ -93,6 +94,42 @@ def click(text):
         raise ctypes.WinError()
 
 
+# A skinned window's rectangular bounds include transparent rounded corners.
+# Mask those pixels as well as providing a fresh, flat outer margin.
+user32.GetWindowRgn.argtypes = [wintypes.HWND, wintypes.HANDLE]
+user32.GetWindowRgn.restype = ctypes.c_int
+gdi32.CreateRectRgn.argtypes = [ctypes.c_int] * 4
+gdi32.CreateRectRgn.restype = wintypes.HANDLE
+gdi32.GetRegionData.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.c_void_p]
+gdi32.GetRegionData.restype = wintypes.DWORD
+
+
+def framed_window(window, hwnd):
+    region = gdi32.CreateRectRgn(0, 0, 0, 0)
+    mask = None
+    try:
+        if user32.GetWindowRgn(hwnd, region):
+            size = gdi32.GetRegionData(region, 0, None)
+            if not size:
+                raise ctypes.WinError()
+            data = ctypes.create_string_buffer(size)
+            if not gdi32.GetRegionData(region, size, data):
+                raise ctypes.WinError()
+            header_size, _, count = struct.unpack_from("<III", data.raw)
+            mask = Image.new("L", window.size, 0)
+            draw = ImageDraw.Draw(mask)
+            for i in range(count):
+                left, top, right, bottom = struct.unpack_from(
+                    "<iiii", data.raw, header_size + i * 16)
+                if right > left and bottom > top:
+                    draw.rectangle((left, top, right - 1, bottom - 1), fill=255)
+    finally:
+        gdi32.DeleteObject(region)
+    canvas = Image.new("RGB", (window.width + 32, window.height + 32), "#3A6EA5")
+    canvas.paste(window, (16, 16), mask)
+    return canvas
+
+
 def shot(out, name, hwnd=None, overlays=(), screen_region=False):
     screen_name = "screen-" + name
     ImageGrab.grab().save(out / f"{screen_name}.png")
@@ -122,8 +159,7 @@ def shot(out, name, hwnd=None, overlays=(), screen_region=False):
                         and max(rect.top, bounds.top) < min(rect.bottom, bounds.bottom)):
                     raise RuntimeError("Another application overlaps screenshot " + name)
             window = ImageGrab.grab(bbox=(rect.left, rect.top, rect.right, rect.bottom))
-            canvas = Image.new("RGB", (width + 32, height + 32), "#3A6EA5")
-            canvas.paste(window, (16, 16))
+            canvas = framed_window(window, hwnd)
             canvas.save(out / f"{name}.png")
             print(f"screenshot {name}.png", flush=True)
             return
@@ -143,16 +179,15 @@ def shot(out, name, hwnd=None, overlays=(), screen_region=False):
             if gdi32.GetDIBits(mem, bitmap, 0, height, pixels, info, 0) != height:
                 raise ctypes.WinError()
             window = Image.frombytes("RGB", (width, height), pixels.raw, "raw", "BGRX")
-            canvas = Image.new("RGB", (width + 32, height + 32), "#3A6EA5")
-            canvas.paste(window, (16, 16))
             for overlay in reversed(overlays):
                 if overlay == hwnd:
                     continue
                 bounds = wintypes.RECT()
                 user32.GetWindowRect(overlay, ctypes.byref(bounds))
                 image = render_window(overlay)
-                canvas.paste(image, (bounds.left - rect.left + 16,
-                                     bounds.top - rect.top + 16))
+                window.paste(image, (bounds.left - rect.left,
+                                     bounds.top - rect.top))
+            canvas = framed_window(window, hwnd)
             canvas.save(out / f"{name}.png")
         finally:
             gdi32.SelectObject(mem, old)
