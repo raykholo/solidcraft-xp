@@ -185,7 +185,10 @@ Public Class RemoteControl
         Try
             ' Reply before opening a modal dialog so the next command can close it.
             Dim answer As String = "ok"
-            If line = "look" Then
+            If line = "media" Then
+                answer = "Media: desktop"
+                If Not MediaWindow.Current Is Nothing Then answer = MediaWindow.Current.Status()
+            ElseIf line = "look" Then
                 answer = NativeWindows("", True) & Describe(host)
                 If Not Form.ActiveForm Is Nothing AndAlso Not Form.ActiveForm Is host Then answer = Describe(Form.ActiveForm) & vbLf & answer
             ElseIf line = "crashinfo" Then
@@ -293,6 +296,9 @@ Public Class RemoteControl
                     TextMessage(GetFocus(), &HC2, New IntPtr(1), line.Substring(5))
                 End If
             ElseIf line.StartsWith("key ") Then
+                If Not MediaWindow.Current Is Nothing Then
+                    MediaWindow.Current.Navigate(line.Substring(4)) : Return
+                End If
                 Dim key As String = line.Substring(4).ToLowerInvariant()
                 key = key.Replace("ctrl+", "^").Replace("shift+", "+").Replace("alt+", "%")
                 Select Case key

@@ -135,3 +135,12 @@ on your private network, on port 9899; no account or Internet service is used.
 The other person chooses Accept or Decline. Accepted parts, at most 1 MB,
 go into My Documents\SolidCraft XP\My Received Files, with an offer to open
 them. Your firewall may ask first. It has also noticed you have colleagues.
+## Editions
+
+Product keys continue to select Home or Professional: a first group starting
+with H selects Home; other valid keys select Professional. In 1.1, /MEDIA is
+available in every edition. It opens Media Center full-screen, with My Parts,
+Rotate and a Slideshow that orbits each part for ten seconds. Parts come from
+the samples folder and My Documents/SolidCraft XP. Thumbnails use the shared
+view’s off-screen GDI fallback. Use arrows and Enter, Backspace to go back,
+and Esc to return to the desktop program without changing its document.
