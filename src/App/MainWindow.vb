@@ -129,6 +129,11 @@ Public Class MainWindow
             If System.IO.File.Exists(arg) And (Path.GetExtension(arg).ToLowerInvariant() = ".scxp" Or Path.GetExtension(arg).ToLowerInvariant() = ".sc2" Or Path.GetExtension(arg).ToLowerInvariant() = ".sc98") Then pendingFiles.Add(arg)
         Next
     End Sub
+    Private Declare Function GetMenu Lib "user32.dll" (ByVal window As IntPtr) As IntPtr
+    Public Function HasNativeControlRow() As Boolean
+        ' The skin begins at client y=0. A native MDI menu would push it down.
+        Return GetMenu(Handle) <> IntPtr.Zero Or PointToScreen(Point.Empty).Y <> Top
+    End Function
     Private pendingFiles As New ArrayList()
     Private Sub WindowShown(ByVal sender As Object, ByVal e As EventArgs)
         RefreshTitle()
@@ -456,7 +461,7 @@ Public Class MainWindow
     End Function
     Private cascadeIndex As Integer
     Private Sub ShowPart(ByVal part As PartWindow)
-        part.MdiParent = Me : part.StartPosition = FormStartPosition.Manual
+        part.MdiParent = Me : part.ApplyTheme() : part.StartPosition = FormStartPosition.Manual
         Dim control As Control
         For Each control In Controls
             If TypeOf control Is MdiClient Then

@@ -29,8 +29,14 @@ Public Class SkinForm
     End Sub
     Public Sub ApplyTheme()
         If Theme = "SolidCraft Classic" Then
+            ControlBox = True
             FormBorderStyle = FormBorderStyle.Sizable : Padding = New Padding(0) : Region = Nothing
         Else
+            ' A maximized MDI child with ControlBox=True makes WinForms attach
+            ' a native menu containing its icon and caption buttons to the parent,
+            ' even when the child is borderless and the parent has no Menu.
+            ' Our painted caption and command bar already provide those buttons.
+            ControlBox = Not IsMdiChild
             FormBorderStyle = FormBorderStyle.None : Padding = New Padding(4, CaptionHeight, 4, 4)
         End If
         Invalidate()

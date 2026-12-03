@@ -260,7 +260,18 @@ def main():
                 actual = float(re.findall(r'[-+]?\d+(?:\.\d*)?(?:[eE][-+]?\d+)?',answer)[-1])
                 assert math.isclose(actual,expected,rel_tol=1e-6,abs_tol=1e-9), (name,actual,expected)
                 assert 'error' not in say('features').lower()
+                if say('theme') != 'SolidCraft Classic':
+                    assert say('controlrow') == 'False', 'Native MDI control row above skin'
                 shot(Path(name).stem)
+            if say('theme') != 'SolidCraft Classic':
+                for window in ('part', 'main'):
+                    for action_name, state_name in (('restore', 'Normal'), ('maximize', 'Maximized'),
+                                                    ('minimize', 'Minimized'), ('restore', 'Normal'),
+                                                    ('maximize', 'Maximized')):
+                        assert say('window '+window+' '+action_name) == state_name
+                        if state_name != 'Minimized':
+                            assert say('controlrow') == 'False', (window, action_name)
+                say('window main restore')
             say('view size 800 600'); say('view cube'); say('key 1'); say('view fit')
             info = say('view info')
             assert info == '800 600 OpenGL', 'Expected a real 800x600 GL drawable: '+info+'\n'+say('gl')
