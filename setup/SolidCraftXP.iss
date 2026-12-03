@@ -42,6 +42,8 @@ Name: legacy; Description: "Also open SolidCraft 2000 and 98 parts"; Flags: unch
 Source: "{#Src}\SolidCraftXP.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Src}\SolidCraft.Core.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Src}\SolidCraftXP.exe.config"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Src}\Art\*.png"; DestDir: "{app}\Art"; Flags: ignoreversion
+Source: "{#Src}\Sounds\*.wav"; DestDir: "{app}\Sounds"; Flags: ignoreversion
 Source: "..\samples\*"; DestDir: "{app}\Samples"; Components: samples; Flags: recursesubdirs
 Source: "README.TXT"; DestDir: "{app}"
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.TXT"

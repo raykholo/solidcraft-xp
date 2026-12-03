@@ -122,6 +122,8 @@ r = subprocess.run([str(SETUP), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
 check(r.returncode == 0, f"silent install exits 0 (got {r.returncode})")
 exe = DIR / "SolidCraftXP.exe"
 check(exe.exists(), "SolidCraftXP.exe installed")
+check(len(list((DIR / "Art").glob("*.png"))) == 12, "the toolbar and document art is installed (12 PNGs)")
+check(len(list((DIR / "Sounds").glob("*.wav"))) == 3, "the three sounds are installed")
 check((DIR / "Samples" / "Filleted Plate.sc2").exists(), "the samples installed")
 check((DIR / "README.TXT").exists() and (DIR / "LICENSE.TXT").exists(), "README.TXT and LICENSE.TXT installed")
 check(reg(winreg.HKEY_CLASSES_ROOT, ".scxp") == "SolidCraftXP.Part", ".scxp association installed")
@@ -179,7 +181,19 @@ except subprocess.TimeoutExpired:
 
 # ...and from a double-click, through the file type
 os.startfile(str(DIR / "Samples" / "Sheet Metal Tray.sc2"))
-time.sleep(12)
+# The command-line run above was killed, so this start may first offer AutoRecover: decline it, as a user
+# who wants the double-clicked part would, then give the part time to open.
+for _ in range(30):
+    box = next((h for h in windows() if caption(h) == "AutoRecover"), None)
+    if box:
+        shot("setup-7-autorecover")
+        no = next((h for h in windows(box) if caption(h) == "No"), None)
+        if no:
+            user32.PostMessageW(no, 0x00F5, 0, 0)  # BM_CLICK
+    if any("Sheet Metal Tray" in title for title in window_titles()):
+        break
+    time.sleep(1)
+time.sleep(2)
 shot("setup-7-double-click")
 check(any("Sheet Metal Tray" in title for title in window_titles()), "double-click opened the requested part")
 subprocess.run(["taskkill", "/F", "/IM", "SolidCraftXP.exe"], capture_output=True)
