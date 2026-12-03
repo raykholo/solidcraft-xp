@@ -148,7 +148,7 @@ Public Class RemoteControl
                 pending = "_waitdone" & vbLf & pending : Return
             End If
             If line = "lan status" Then
-                ' Enabled only reads the service's socket reference; this query
+                ' Enabled only reads the service's synchronized readiness flag; this query
                 ' does not access controls or start any network activity.
                 Reply(host.NetworkMessenger.Enabled.ToString()) : Return
             End If

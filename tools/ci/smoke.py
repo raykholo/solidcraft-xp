@@ -158,8 +158,15 @@ def main():
             if args.lan:
                 menu('File > New')
                 say('lan on')
+                deadline = time.monotonic() + 30
+                while say('lan status').strip() != 'True':
+                    assert time.monotonic() < deadline, 'LAN startup did not complete'
+                    time.sleep(.1)
                 say('lan self')
-                say('wait 500')
+                deadline = time.monotonic() + 30
+                while 'wants to send you' not in say('look'):
+                    assert time.monotonic() < deadline, 'LAN offer did not arrive'
+                    time.sleep(.1)
                 say('click Accept')
                 say('wait 500')
                 say('yes')
