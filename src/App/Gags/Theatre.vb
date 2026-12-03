@@ -29,10 +29,7 @@ Public Class SplashWindow
   clock.Interval = 15 : AddHandler clock.Tick, AddressOf Tick : clock.Start()
  End Sub
  Private Sub Logo(ByVal sender As Object, ByVal e As PaintEventArgs)
-  e.Graphics.ScaleTransform(1.5F, 1.5F)
-  e.Graphics.FillPolygon(Brushes.RoyalBlue, New Point() {New Point(15, 65), New Point(45, 40), New Point(75, 65), New Point(45, 90)})
-  e.Graphics.FillPolygon(Brushes.DarkOrange, New Point() {New Point(15, 70), New Point(45, 95), New Point(45, 125), New Point(15, 100)})
-  e.Graphics.FillPolygon(Brushes.YellowGreen, New Point() {New Point(50, 95), New Point(80, 70), New Point(80, 100), New Point(50, 125)})
+  SkinForm.DrawProductMark(e.Graphics, 20, 55, 105)
  End Sub
  Private Sub Tick(ByVal sender As Object, ByVal e As EventArgs)
   progress.Value = Math.Min(100, progress.Value + 1)

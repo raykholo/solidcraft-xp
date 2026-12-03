@@ -517,12 +517,7 @@ Public Class MainWindow
         End If
     End Sub
     Private Sub DrawDesignLogo(ByVal sender As Object, ByVal e As PaintEventArgs)
-        Dim colors() As Color = {Color.Tomato, Color.LightGreen, Color.SkyBlue, Color.Gold}
-        Dim i As Integer
-        For i = 0 To 3
-            Dim b As New SolidBrush(colors(i))
-            e.Graphics.FillEllipse(b, 3 + (i Mod 2) * 8, 7 + (i \ 2) * 8, 7, 7) : b.Dispose()
-        Next
+        SkinForm.DrawProductMark(e.Graphics, 3, 7, 16)
     End Sub
     Private Sub DesignClick(ByVal sender As Object, ByVal e As EventArgs)
         Dim popup As New Form() : popup.FormBorderStyle = FormBorderStyle.None : popup.Size = New Size(420, 380)

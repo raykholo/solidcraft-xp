@@ -5,6 +5,16 @@ Imports System.Windows.Forms
 Public Class SkinForm
     Inherits Form
     Public Shared Theme As String = "Meadow Blue"
+    ' One solid, three faces: our part-shaped mark, at every size.
+    Public Shared Sub DrawProductMark(ByVal g As Graphics, ByVal x As Integer, ByVal y As Integer, ByVal size As Integer)
+        Dim state As Drawing2D.GraphicsState = g.Save()
+        g.TranslateTransform(CSng(x), CSng(y))
+        g.ScaleTransform(CSng(size) / 24.0F, CSng(size) / 24.0F)
+        g.FillPolygon(Brushes.LightSteelBlue, New Point() {New Point(1, 6), New Point(12, 1), New Point(23, 6), New Point(12, 11)})
+        g.FillPolygon(Brushes.SteelBlue, New Point() {New Point(1, 6), New Point(12, 11), New Point(12, 23), New Point(1, 18)})
+        g.FillPolygon(Brushes.Teal, New Point() {New Point(12, 11), New Point(23, 6), New Point(23, 18), New Point(12, 23)})
+        g.Restore(state)
+    End Sub
     Public Shared Function Accent() As Color
         Select Case Theme
             Case "Olive" : Return Color.FromArgb(94, 122, 58)

@@ -39,10 +39,9 @@ Contents:
 
 1. **Original everything.**
    - Every picture, icon, sound and word is ours.
-   - No Microsoft names: never "Windows", "XP" as a Microsoft mark, "Luna",
-     "Bliss", "Clippy", "Office Assistant", "Messenger" with "MSN" or
-     "Windows" in front, "Microsoft", "Internet Explorer", or "Media Center
-     Edition" as Microsoft's product.
+   - No third-party product marks used as our branding, or copied logos,
+     wallpaper, sounds or assistant characters. Factual host OS and toolchain
+     names and the not-affiliated disclaimer are permitted.
    - "SolidCraft XP" is our product name; the XP in it means *eXtra Parts*.
      The About box says so.
    - Generic period words are fine: activation, Service Pack, Security
@@ -556,8 +555,9 @@ top face.
 - A bottom bar (`StatusBar` replacement, a `Panel`, 30 px) in the theme
   colour, with a green **Design** button at left:
   - rounded right end, an italic bold white "design" label;
-  - our own four-leaf logo of four coloured rounded squares in a 2×2 grid
-    (red, green, blue, yellow), drawn in code.
+  - our own solid-part logo: three joined diamond/parallelogram faces in
+    light steel blue, steel blue and teal, drawn in code. The splash uses
+    the same mark; no four-colour grid.
 - Then the open parts as "taskbar" buttons. Clicking one activates its MDI
   child; clicking the active one minimises it.
 - A notification area at right: the tray icons from section 7 and a clock.
