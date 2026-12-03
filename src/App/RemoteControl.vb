@@ -259,6 +259,10 @@ Public Class RemoteControl
                 answer = host.GagHost.Balloons.TrayText
             ElseIf line = "gl" Then
                 answer = Gl.ReadLog()
+            ElseIf line = "menurow" Then
+                answer = host.MenuRowItems()
+            ElseIf line = "title" Then
+                answer = host.Text
             ElseIf line = "controlrow" Then
                 answer = host.HasNativeControlRow().ToString()
             ElseIf line.StartsWith("window ") Then

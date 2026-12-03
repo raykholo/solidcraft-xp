@@ -30,9 +30,6 @@ Public Class MainWindow
     Private paneTargets As New Hashtable()
     Private tools As New OpaqueToolBar()
     Private remote As RemoteControl
-    Private childMin As PaintedMenu
-    Private childRestore As PaintedMenu
-    Private childClose As PaintedMenu
     Public MenuAnimation As Boolean = True
     Public MenuShadows As Boolean = True
     Private Declare Function AnimateWindow Lib "user32.dll" (ByVal handle As IntPtr, ByVal duration As Integer, ByVal flags As Integer) As Boolean
@@ -82,11 +79,6 @@ Public Class MainWindow
             Next
             If group = "Features" Then parent.MenuItems.Add(New PaintedMenu(">>", AddressOf ExpandMenu))
         Next
-        childMin = New PaintedMenu("_", AddressOf ChildCaption)
-        childRestore = New PaintedMenu("[]", AddressOf ChildCaption)
-        childClose = New PaintedMenu("X", AddressOf ChildCaption)
-        menus.MenuItems.Add(childMin) : menus.MenuItems.Add(childRestore) : menus.MenuItems.Add(childClose)
-        childMin.Visible = False : childRestore.Visible = False : childClose.Visible = False
         Dim top As MenuItem
         For Each top In menus.MenuItems
             Dim b As New CommandMenuButton() : b.Text = "&" & top.Text : b.Tag = top
@@ -136,6 +128,14 @@ Public Class MainWindow
         ' The skin begins at client y=0. A native MDI menu would push it down.
         Return GetMenu(Handle) <> IntPtr.Zero Or PointToScreen(Point.Empty).Y <> Top
     End Function
+    Public Function MenuRowItems() As String
+        Dim result As String = "", button As Control
+        For Each button In commandBar.Controls
+            If result.Length > 0 Then result &= "|"
+            result &= button.Text.Replace("&", "")
+        Next
+        Return result
+    End Function
     Private pendingFiles As New ArrayList()
     Private Sub WindowShown(ByVal sender As Object, ByVal e As EventArgs)
         RefreshTitle()
@@ -172,9 +172,6 @@ Public Class MainWindow
     Private Sub OpenCommandMenu(ByVal sender As Object, ByVal e As EventArgs)
         Dim b As Button = CType(sender, Button), popup As New ContextMenu()
         Dim parent As MenuItem = CType(b.Tag, MenuItem)
-        If parent Is childMin Or parent Is childRestore Or parent Is childClose Then
-            parent.PerformClick() : popup.Dispose() : Return
-        End If
         While parent.MenuItems.Count > 0
             popup.MenuItems.Add(parent.MenuItems(0))
         End While
@@ -257,13 +254,6 @@ Public Class MainWindow
                 End If
             End If
             group.Top = y : y += group.Height + 8
-        Next
-        Dim merged As Boolean = Not ActiveMdiChild Is Nothing
-        If merged Then merged = CType(ActiveMdiChild, SkinForm).WindowState = FormWindowState.Maximized
-        childMin.Visible = merged : childRestore.Visible = merged : childClose.Visible = merged
-        Dim menuButton As Control
-        For Each menuButton In commandBar.Controls
-            menuButton.Visible = CType(menuButton.Tag, MenuItem).Visible
         Next
         Dim p As PartWindow = TryPart(), f As Feature = Nothing
         If Not p Is Nothing AndAlso Not p.Tree.SelectedNode Is Nothing Then f = CType(p.Tree.SelectedNode.Tag, Feature)
@@ -499,6 +489,7 @@ Public Class MainWindow
         End Try
     End Sub
     Private Sub ActiveChanged(ByVal sender As Object, ByVal e As EventArgs)
+        RefreshTitle()
         Dim old As New ArrayList(), c As Control
         For Each c In partTasks.Controls
             If TypeOf c.Tag Is PartWindow Then old.Add(c)
@@ -511,16 +502,6 @@ Public Class MainWindow
             Dim b As New PartTaskButton() : b.Text = child.Text : b.Tag = child : b.SetBounds(x, 2, 130, 26)
             x += 132 : AddHandler b.Click, AddressOf TaskClick : partTasks.Controls.Add(b)
         Next
-    End Sub
-    Private Sub ChildCaption(ByVal sender As Object, ByVal e As EventArgs)
-        If ActiveMdiChild Is Nothing Then Return
-        If sender Is childClose Then
-            ActiveMdiChild.Close()
-        ElseIf sender Is childRestore Then
-            CType(ActiveMdiChild, SkinForm).WindowState = FormWindowState.Normal
-        Else
-            CType(ActiveMdiChild, SkinForm).WindowState = FormWindowState.Minimized
-        End If
     End Sub
     Private Sub TaskClick(ByVal sender As Object, ByVal e As EventArgs)
         Dim child As SkinForm = CType(CType(sender, Control).Tag, SkinForm)
@@ -670,10 +651,12 @@ Public Class MainWindow
         Next
         Return ProductKeys.Edition(ProductKey) = "Professional"
     End Function
-    Private Sub RefreshTitle()
+    Public Sub RefreshTitle()
         Text = "SolidCraft XP " & ProductKeys.Edition(ProductKey)
         If GagHost.Security.ServicePack2 Then Text &= " Service Pack 2"
         If Not activation.Activated AndAlso activation.DaysLeft(GagHost.Scheduler.Today) = 0 Then Text &= " (Not activated)"
+        Dim part As PartWindow = TryPart()
+        If Not part Is Nothing AndAlso part.WindowState = FormWindowState.Maximized Then Text &= " - [" & part.Text & "]"
     End Sub
     Private Sub ActivationFinished(ByVal sender As Object, ByVal e As FormClosedEventArgs)
         PersistGags(Me, EventArgs.Empty)

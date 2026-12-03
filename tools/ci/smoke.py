@@ -262,6 +262,8 @@ def main():
                 assert 'error' not in say('features').lower()
                 if say('theme') != 'SolidCraft Classic':
                     assert say('controlrow') == 'False', 'Native MDI control row above skin'
+                    assert say('menurow') == 'File|Edit|Sketch|Features|View|Tools|Help'
+                    assert say('title').endswith(' - ['+say('document')+']')
                 shot(Path(name).stem)
             if say('theme') != 'SolidCraft Classic':
                 for window in ('part', 'main'):
@@ -269,6 +271,12 @@ def main():
                                                     ('minimize', 'Minimized'), ('restore', 'Normal'),
                                                     ('maximize', 'Maximized')):
                         assert say('window '+window+' '+action_name) == state_name
+                        assert say('menurow') == 'File|Edit|Sketch|Features|View|Tools|Help'
+                        if window == 'part' and state_name != 'Minimized':
+                            suffix = ' - ['+say('document')+']'
+                            assert say('title').endswith(suffix) == (state_name == 'Maximized')
+                            if state_name == 'Normal':
+                                assert ' - [' not in say('title')
                         if state_name != 'Minimized':
                             assert say('controlrow') == 'False', (window, action_name)
                 say('window main restore')

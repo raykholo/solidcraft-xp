@@ -32,8 +32,17 @@ Public Class SkinForm
                 End If
                 MyBase.WindowState = value
             End If
+            UpdateParentTitle()
         End Set
     End Property
+    Private Sub UpdateParentTitle()
+        If TypeOf MdiParent Is MainWindow Then CType(MdiParent, MainWindow).RefreshTitle()
+    End Sub
+    Protected Overrides Sub OnTextChanged(ByVal e As EventArgs)
+        MyBase.OnTextChanged(e)
+        UpdateParentTitle()
+        Invalidate()
+    End Sub
     Public Shared Theme As String = "Meadow Blue"
     Public Shared Function Accent() As Color
         Select Case Theme

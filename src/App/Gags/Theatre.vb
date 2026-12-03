@@ -312,18 +312,24 @@ Public Class BalloonHost
 End Class
 Public Class NudgeAnimation
  Private target As Form
- Private original As Point
+ Private original As Rectangle
+ Private began As DateTime
  Private moves As Integer
  Private clock As New Timer()
  Public Sub New(ByVal window As Form)
-  target = window : original = window.Location
+  target = window : original = window.Bounds : began = DateTime.UtcNow
   LocalSounds.Play(Path.Combine(Application.StartupPath, "Sounds/nudge.wav"), False)
   clock.Interval = 50 : AddHandler clock.Tick, AddressOf Tick : clock.Start()
  End Sub
  Private Sub Tick(ByVal sender As Object, ByVal e As EventArgs)
   moves += 1
-  If moves >= 20 Then
-   target.Location = original : clock.Stop() : clock.Dispose()
+  ' UI timer ticks can be delayed by MDI layout and software rendering.
+  ' End by elapsed time rather than stretching twenty ticks indefinitely.
+  If target.IsDisposed Then
+   clock.Stop() : clock.Dispose() : Return
+  End If
+  If (DateTime.UtcNow - began).TotalMilliseconds >= 1000 Then
+   clock.Stop() : target.Bounds = original : clock.Dispose()
   Else
    Dim offset As Integer = 8
    If moves Mod 2 = 0 Then offset = -8
