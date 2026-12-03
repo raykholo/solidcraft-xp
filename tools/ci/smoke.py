@@ -98,6 +98,22 @@ def main():
             def menu(path): action('menu '+path)
             def click(label): say('click '+label)
             def gag(name): action('gag '+name)
+            def scan_report():
+                title = say('document')
+                gag('scan')
+                deadline = time.monotonic() + 15
+                report = ''
+                while time.monotonic() < deadline:
+                    report = say('look')
+                    # Modal actions acknowledge before showing their window so
+                    # remote can dismiss them. Wait for this part's complete
+                    # report, without accepting absent counts as zero or reading
+                    # a cached report for the previously scanned document.
+                    if ('Scan this part - '+title in report and
+                            re.search(r'\b\d+ viruses found\. \d+ open edges\. \d+ inside-out faces\. \d+ features with rebuild errors\.', report)):
+                        return report
+                    time.sleep(.1)
+                raise AssertionError('Scan report did not appear for '+title+'\n'+report)
             def dismiss_startup(expect_activation=False):
                 saw_activation = False
                 deadline = time.monotonic() + 30
@@ -331,8 +347,7 @@ def main():
             assert 'error' not in after.lower(), after
             # The contract's clean scan is of a known-good sample part.
             openpart(root/'samples/Filleted Plate.sc2')
-            gag('scan')
-            report = say('look')
+            report = scan_report()
             contains(report,'0 viruses found. 0 open edges. 0 inside-out faces. 0 features with rebuild errors.')
             click('OK')
             gag('messenger'); contains(say('balloon'),'signed in')
@@ -386,8 +401,7 @@ def main():
                 assert say('features') == before, 'Crash gag changed part'
             # Broken mesh and letter/undo/refusal paths must be observable.
             openpart(root/'tests/fixtures/invalid/broken.scxp')
-            gag('scan')
-            report = say('look')
+            report = scan_report()
             match = re.search(r'(\d+) open edges', report)
             assert match and int(match[1]) > 0, report
             click('OK')
