@@ -13,6 +13,7 @@ Public Class GagDialog
  Public BackButton As New Button()
  Public CancelAction As New Button()
  Public Sub New(ByVal title As String, ByVal text As String)
+  Font = New Font("Tahoma", 9) : StartPosition = FormStartPosition.CenterParent
   Me.Text = title : Me.Size = New Size(540, 380)
   Body.Text = text : Body.SetBounds(20, 20, 480, 60)
   NextButton.Text = "Next >" : NextButton.SetBounds(330, 290, 80, 28)
@@ -363,11 +364,16 @@ Public Class HelpCenter
  Private searcher As HelpSearch
  Public Sub New()
   Text = "Help and Support Center" : Size = New Size(650, 420)
+  Font = New Font("Tahoma", 9) : StartPosition = FormStartPosition.CenterParent
+  Padding = New Padding(18)
+  Dim banner As New Label() : banner.Text = "Help and Support Center"
+  banner.Font = New Font("Tahoma", 16, FontStyle.Bold) : banner.ForeColor = Color.White
+  banner.BackColor = Color.RoyalBlue : banner.Padding = New Padding(12) : banner.Height = 64 : banner.Dock = DockStyle.Top
   searcher = New HelpSearch(GetType(HelpCenter).Assembly.GetManifestResourceStream("Help.xml"))
   query.Dock = DockStyle.Top : results.Dock = DockStyle.Fill
   Controls.Add(results) : Controls.Add(query) : ActiveControl = query
   Dim closeButton As New Button() : closeButton.Text = "Close" : closeButton.Dock = DockStyle.Bottom
-  Controls.Add(closeButton) : AddHandler closeButton.Click, AddressOf CloseHelp
+  Controls.Add(closeButton) : Controls.Add(banner) : AddHandler closeButton.Click, AddressOf CloseHelp
   AddHandler query.TextChanged, AddressOf Search
  End Sub
  Private Sub CloseHelp(ByVal sender As Object, ByVal e As EventArgs)

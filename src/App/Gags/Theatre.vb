@@ -11,16 +11,17 @@ Public Class SplashWindow
  Private progress As New ProgressBar()
  Private clock As New Timer()
  Public Sub New(ByVal edition As String)
-  Text = "SolidCraft XP " & edition : Size = New Size(480, 220)
+  Text = "SolidCraft XP " & edition : Size = New Size(540, 240)
+  StartPosition = FormStartPosition.CenterScreen : Font = New Font("Tahoma", 9)
   Dim label As New Label()
   label.Text = "SolidCraft XP"
-  label.Padding = New Padding(95, 25, 0, 0)
+  label.Padding = New Padding(145, 30, 0, 0)
   AddHandler label.Paint, AddressOf Logo
-  label.Font = New Font("Arial", 18, FontStyle.Bold Or FontStyle.Italic)
+  label.Font = New Font("Arial", 28, FontStyle.Bold Or FontStyle.Italic)
   label.Dock = DockStyle.Fill
   label.ForeColor = Color.RoyalBlue
   Dim editionLabel As New Label() : editionLabel.Text = edition : editionLabel.Font = New Font("Arial", 14)
-  editionLabel.SetBounds(115, 85, 330, 30)
+  editionLabel.SetBounds(150, 90, 330, 30)
   If edition = "Home Edition" Then editionLabel.ForeColor = Color.Green Else editionLabel.ForeColor = Color.DarkOrange
   Dim checking As New Label() : checking.Text = "Checking for the .NET Framework 1.1..." : checking.SetBounds(20, 155, 430, 25)
   label.Controls.Add(editionLabel) : label.Controls.Add(checking)
@@ -28,6 +29,7 @@ Public Class SplashWindow
   clock.Interval = 15 : AddHandler clock.Tick, AddressOf Tick : clock.Start()
  End Sub
  Private Sub Logo(ByVal sender As Object, ByVal e As PaintEventArgs)
+  e.Graphics.ScaleTransform(1.5F, 1.5F)
   e.Graphics.FillPolygon(Brushes.RoyalBlue, New Point() {New Point(15, 65), New Point(45, 40), New Point(75, 65), New Point(45, 90)})
   e.Graphics.FillPolygon(Brushes.DarkOrange, New Point() {New Point(15, 70), New Point(45, 95), New Point(45, 125), New Point(15, 100)})
   e.Graphics.FillPolygon(Brushes.YellowGreen, New Point() {New Point(50, 95), New Point(80, 70), New Point(80, 100), New Point(50, 125)})
@@ -67,17 +69,16 @@ Public Class CalvinWindow
  Public Event SuppressTip As EventHandler
  Private search As New TextBox()
  Private frame As Integer
+ Private speaking As Integer
  Private clock As New Timer()
  Public Sub New()
   FormBorderStyle = FormBorderStyle.None : TopMost = True : ShowInTaskbar = False
   BackColor = Color.Magenta : TransparencyKey = Color.Magenta : Size = New Size(320, 200)
   Size = New Size(440, 310)
   Balloon.Font = New Font("Tahoma", 9)
-  Dim outline As New Drawing2D.GraphicsPath()
-  outline.AddArc(0, 0, 16, 16, 180, 90) : outline.AddArc(314, 0, 16, 16, 270, 90)
-  outline.AddArc(314, 84, 16, 16, 0, 90) : outline.AddArc(0, 84, 16, 16, 90, 90) : outline.CloseFigure()
-  Balloon.Region = New Region(outline) : outline.Dispose()
-  Balloon.BackColor = Color.FromArgb(255, 255, 225) : Balloon.SetBounds(100, 10, 330, 100) : Controls.Add(Balloon)
+  Balloon.Padding = New Padding(12) : Balloon.BackColor = Color.FromArgb(255, 255, 225)
+  Balloon.SetBounds(100, 10, 330, 100) : Controls.Add(Balloon)
+  AddHandler Balloon.TextChanged, AddressOf LayoutBalloon
   Dim help As New Button() : help.ForeColor = Color.Blue : help.Text = "• Get help with designing the bracket" : help.SetBounds(100, 115, 330, 28) : Controls.Add(help)
   AddHandler help.Click, AddressOf BracketHelp
   Dim dismiss As New Button() : dismiss.ForeColor = Color.Blue : dismiss.Text = "• Just design the bracket without help" : dismiss.SetBounds(100, 145, 330, 28) : Controls.Add(dismiss)
@@ -93,15 +94,27 @@ Public Class CalvinWindow
   menu.MenuItems.Add(New MenuItem("Options...", AddressOf Options))
   menu.MenuItems.Add(New MenuItem("Animate!", AddressOf AnimateCalvin))
   ContextMenu = menu
+  Dim control As Control
+  For Each control In Controls
+   If TypeOf control Is Button Then
+    Dim link As Button = CType(control, Button)
+    link.FlatStyle = FlatStyle.Flat : link.FlatAppearance.BorderSize = 0
+    link.BackColor = Color.LightYellow : link.TextAlign = ContentAlignment.MiddleLeft
+   End If
+  Next
   clock.Interval = 120 : AddHandler clock.Tick, AddressOf Tick : clock.Start()
  End Sub
  ' Show the layered surface only here. WinForms can defer OnShown until
  ' after Show returns, so showing it there too races this guarded call.
  Public Sub Present(ByVal main As Form)
+  speaking = 20
   StartPosition = FormStartPosition.Manual
   Location = New Point(main.Right - Width - 16, main.Bottom - Height - 40)
   If Not Visible Then Show(main)
-  surface.Location = Location
+  LayoutBalloon(Me, EventArgs.Empty)
+  Dim area As Rectangle = Screen.FromControl(main).WorkingArea
+  Location = New Point(Math.Max(area.Left, Math.Min(Left, area.Right - Width)), Math.Max(area.Top, Math.Min(Top, area.Bottom - Height)))
+  surface.Location = New Point(Left, Top + Height - 96)
   If Not surface.Visible Then surface.Show(Me)
   BringToFront()
  End Sub
@@ -156,25 +169,31 @@ Public Class CalvinWindow
   Animation = "GetAttention"
  End Sub
  Private Sub Tick(ByVal sender As Object, ByVal e As EventArgs)
-  frame += 1 : surface.Animation = Animation : Invalidate()
+  frame += 1 : surface.Animation = Animation
+  If speaking > 0 Then surface.Animation = "GetAttention" : speaking -= 1
+  Invalidate()
+ End Sub
+ Private Sub LayoutBalloon(ByVal sender As Object, ByVal e As EventArgs)
+  Dim measured As Size = TextRenderer.MeasureText(Balloon.Text, Balloon.Font, New Size(306, 1000), TextFormatFlags.WordBreak)
+  Dim h As Integer = Math.Max(58, measured.Height + 24)
+  Dim delta As Integer = h - Balloon.Height
+  Balloon.Height = h
+  Dim control As Control
+  For Each control In Controls
+   If Not control Is Balloon Then control.Top += delta
+  Next
+  Height = h + 150
+  Dim outline As New Drawing2D.GraphicsPath()
+  outline.AddArc(0, 0, 16, 16, 180, 90) : outline.AddArc(314, 0, 16, 16, 270, 90)
+  outline.AddArc(314, h - 16, 16, 16, 0, 90) : outline.AddArc(0, h - 16, 16, 16, 90, 90) : outline.CloseFigure()
+  Dim old As Region = Balloon.Region
+  Balloon.Region = New Region(outline) : outline.Dispose()
+  If Not old Is Nothing Then old.Dispose()
+  Invalidate()
  End Sub
  Protected Overrides Sub OnPaint(ByVal e As PaintEventArgs)
   MyBase.OnPaint(e)
-  e.Graphics.FillPolygon(Brushes.LightYellow, New Point() {New Point(105, 75), New Point(75, 115), New Point(140, 100)})
-  Dim jaw As Integer = 25
-  If Animation = "Thinking" Or Animation = "GetAttention" Then jaw += (frame Mod 6) * 3
-  e.Graphics.FillRectangle(Brushes.Silver, 30, 20, 12, 120)
-  e.Graphics.FillRectangle(Brushes.Gray, 18, jaw, 55, 18)
-  e.Graphics.FillRectangle(Brushes.Silver, 30, 125, 45, 12)
-  Dim i As Integer
-  For i = 0 To 10
-   e.Graphics.DrawLine(Pens.Black, 32, 22 + i * 10, 39, 22 + i * 10)
-  Next
-  e.Graphics.FillEllipse(Brushes.White, 22, jaw, 15, 15) : e.Graphics.FillEllipse(Brushes.White, 40, jaw, 15, 15)
-  If frame Mod 50 <> 0 Then
-   e.Graphics.FillEllipse(Brushes.Black, 27, jaw + 5, 5, 5) : e.Graphics.FillEllipse(Brushes.Black, 45, jaw + 5, 5, 5)
-  End If
-  e.Graphics.FillPolygon(Brushes.RoyalBlue, New Point() {New Point(20, 65), New Point(45, 80), New Point(45, 65), New Point(20, 80)})
+  e.Graphics.FillPolygon(Brushes.LightYellow, New Point() {New Point(110, Balloon.Bottom - 25), New Point(75, Height - 70), New Point(145, Balloon.Bottom - 2)})
  End Sub
  Protected Overrides Sub Dispose(ByVal disposing As Boolean)
   If disposing Then clock.Dispose() : surface.Dispose()
@@ -228,15 +247,22 @@ Public Class BalloonHost
    brush.Dispose()
   End If
  End Sub
+ Private Sub PresentPopup()
+  Dim main As Form = twin.FindForm()
+  If main Is Nothing Then Return
+  popup.StartPosition = FormStartPosition.Manual
+  popup.Location = New Point(main.Right - popup.Width - 16, main.Bottom - popup.Height - 44)
+  If Not popup.Visible Then popup.Show(main)
+ End Sub
  Public Sub ShowNow(ByVal text As String, ByVal seconds As Double)
-  queue.ShowNow(text, seconds) : label.Text = queue.Current : popup.Show()
+  queue.ShowNow(text, seconds) : label.Text = queue.Current : PresentPopup()
  End Sub
  Public Sub Enqueue(ByVal text As String)
   queue.Add(text)
  End Sub
  Public Sub Tick(ByVal seconds As Double)
   queue.Tick(seconds) : label.Text = queue.Current
-  If queue.Current = "" Then popup.Hide() Else popup.Show()
+  If queue.Current = "" Then popup.Hide() Else PresentPopup()
  End Sub
  Public ReadOnly Property CurrentText() As String
   Get
