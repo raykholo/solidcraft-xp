@@ -183,16 +183,23 @@ except subprocess.TimeoutExpired:
 os.startfile(str(DIR / "Samples" / "Sheet Metal Tray.sc2"))
 # The command-line run above was killed, so this start may first offer AutoRecover: decline it, as a user
 # who wants the double-clicked part would, then give the part time to open.
-for _ in range(30):
-    box = next((h for h in windows() if caption(h) == "AutoRecover"), None)
-    if box:
-        shot("setup-7-autorecover")
-        no = next((h for h in windows(box) if caption(h) == "No"), None)
-        if no:
-            user32.PostMessageW(no, 0x00F5, 0, 0)  # BM_CLICK
+# Answer every start-up box the way a user wanting that part would: decline AutoRecover (the
+# command-line run above was killed) and OK the "upgraded from SolidCraft 2000" notice.
+answered = []
+for _ in range(40):
     if any("Sheet Metal Tray" in title for title in window_titles()):
         break
+    for box in windows():
+        if not user32.IsWindowVisible(box) or caption(box, True) != "#32770":
+            continue
+        buttons = {caption(h): h for h in windows(box) if caption(h, True) == "Button"}
+        answer = "No" if caption(box) == "AutoRecover" else "OK"
+        if answer in buttons:
+            shot("setup-7-box-%d" % len(answered))
+            answered.append(caption(box) or "(untitled)")
+            user32.PostMessageW(buttons[answer], 0x00F5, 0, 0)  # BM_CLICK
     time.sleep(1)
+print("start-up boxes answered:", answered, flush=True)
 time.sleep(2)
 shot("setup-7-double-click")
 check(any("Sheet Metal Tray" in title for title in window_titles()), "double-click opened the requested part")
