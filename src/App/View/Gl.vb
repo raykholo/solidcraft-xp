@@ -42,6 +42,19 @@ Public Class Gl
             Return System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SolidCraft XP\gl.log")
         End Get
     End Property
+    ' Read from the remote worker without touching controls or waiting on the UI.
+    Private Shared uiWork As Integer
+    Public Shared Sub BeginUiWork()
+        System.Threading.Interlocked.Increment(uiWork)
+    End Sub
+    Public Shared Sub EndUiWork()
+        System.Threading.Interlocked.Decrement(uiWork)
+    End Sub
+    Public Shared ReadOnly Property UiBusy() As Boolean
+        Get
+            Return System.Threading.Interlocked.CompareExchange(uiWork, 0, 0) > 0
+        End Get
+    End Property
     Public Shared Sub Log(ByVal callName As String, ByVal result As Object)
         Dim errorCode As Integer = Marshal.GetLastWin32Error()
         If result Is Nothing Then result = "(null)"
@@ -49,7 +62,7 @@ Public Class Gl
             System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(LogPath))
             Dim writer As New System.IO.StreamWriter(LogPath, True)
             Try
-                writer.WriteLine(DateTime.Now.ToString("s") & " " & callName & " = " & result.ToString() & " LastError=" & errorCode.ToString())
+                writer.WriteLine(DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss.fff") & " " & callName & " = " & result.ToString() & " LastError=" & errorCode.ToString())
             Finally
                 writer.Close()
             End Try

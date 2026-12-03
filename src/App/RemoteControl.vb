@@ -147,8 +147,11 @@ Public Class RemoteControl
                 waitUntil = DateTime.UtcNow.AddMilliseconds(Double.Parse(line.Substring(5), Globalization.CultureInfo.InvariantCulture))
                 pending = "_waitdone" & vbLf & pending : Return
             End If
+            If line = "ready" AndAlso Gl.UiBusy Then
+                Reply("False") : Return
+            End If
             If line = "lan status" Then
-                ' Enabled only reads the service's socket reference; this query
+                ' Enabled only reads the service's synchronized readiness flag; this query
                 ' does not access controls or start any network activity.
                 Reply(host.NetworkMessenger.Enabled.ToString()) : Return
             End If
@@ -196,7 +199,7 @@ Public Class RemoteControl
             ' Reply before opening a modal dialog so the next command can close it.
             Dim answer As String = "ok"
             If line = "ready" Then
-                answer = host.GagHost.StartupComplete.ToString()
+                answer = (host.GagHost.StartupComplete AndAlso Not Gl.UiBusy).ToString()
             ElseIf line = "media" Then
                 answer = "Media: desktop"
                 If Not MediaWindow.Current Is Nothing Then answer = MediaWindow.Current.Status()
