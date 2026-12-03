@@ -153,7 +153,7 @@ Public Class CrashDialog
  Private sending As New Timer()
  Private sendStage As Integer
  Public Sub New(ByVal technical As String, ByVal realException As Boolean)
-  MyBase.New("SolidCraft XP", "SolidCraft XP has encountered a problem and needs to close. We are sorry for the inconvenience." & Environment.NewLine & GagText.CrashSignature & Environment.NewLine & technical)
+  MyBase.New("SolidCraft XP", "SolidCraft XP tripped over a fillet and has to sit down. Sorry about that." & Environment.NewLine & GagText.CrashSignature & Environment.NewLine & technical)
   Body.SetBounds(0, 0, 540, 76)
   Body.Padding = New Padding(62, 10, 16, 10)
   Body.Font = New Font("Tahoma", 10, FontStyle.Bold)
@@ -162,18 +162,18 @@ Public Class CrashDialog
   emblem.SetBounds(14, 20, 32, 32) : Controls.Add(emblem) : emblem.BringToFront()
   Icon = SystemIcons.Error
   details = technical : realCrash = realException
-  Body.Text = "SolidCraft XP has encountered a problem and needs to close. We are sorry for the inconvenience."
+  Body.Text = "SolidCraft XP tripped over a fillet and has to sit down. Sorry about that."
   Dim explanation As New Label()
-  explanation.Text = "If you were in the middle of something, the information you were working on might be lost." & Environment.NewLine & "Please tell SolidCraft about this problem. We have created an error report that you can send to help us improve SolidCraft XP. We will treat this report as confidential and anonymous."
+  explanation.Text = "Anything you hadn't saved may have rolled under the desk." & Environment.NewLine & Environment.NewLine & "SolidCraft wrote down what happened in a Problem Report. You can send it to us or keep it. We'll read it carefully, nod, and keep it to ourselves."
   explanation.SetBounds(20, 90, 480, 150) : Controls.Add(explanation)
   Body.BackColor = Color.RoyalBlue : Body.ForeColor = Color.White
   Dim link As New LinkLabel()
-  link.Text = "To see what data this error report contains, click here."
+  link.Text = "What's in the Problem Report?"
   link.SetBounds(20, 250, 480, 30) : Controls.Add(link)
   AddHandler link.LinkClicked, AddressOf ShowDetails
   BackButton.Hide()
-  NextButton.Text = "Send Error Report" : NextButton.Width = 145 : NextButton.Left = 260
-  CancelAction.Text = "Don't Send"
+  NextButton.Text = "Send Report" : NextButton.Width = 145 : NextButton.Left = 260
+  CancelAction.Text = "Keep It"
   AddHandler NextButton.Click, AddressOf SendReport
  End Sub
  Public Function ReportText() As String
