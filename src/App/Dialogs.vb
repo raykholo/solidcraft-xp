@@ -18,7 +18,7 @@ Public Class ParamsDialog
             Controls.Add(label) : Controls.Add(inputs(i))
         Next
         If TabletEdition.Enabled Then
-            Dim pad As New InputPanel() : Controls.Add(pad) : Height += pad.Height
+            Dim pad As New InputPanel() : pad.Dock = DockStyle.Bottom : Controls.Add(pad) : Height += pad.Height
             For i = 0 To 9
                 AddHandler inputs(i).Enter, AddressOf BindPad
             Next
@@ -33,6 +33,11 @@ Public Class ParamsDialog
         Dim ok As New Button() : ok.Text = "OK" : ok.SetBounds(130, 340, 80, 28) : AddHandler ok.Click, AddressOf SaveValues
         Dim cancel As New Button() : cancel.Text = "Cancel" : cancel.SetBounds(215, 340, 80, 28) : cancel.DialogResult = DialogResult.Cancel
         Controls.Add(ok) : Controls.Add(cancel) : AcceptButton = ok : CancelButton = cancel
+    End Sub
+    Public Sub SelectDimension(ByVal field As TextBox)
+        ActiveControl = field : field.Focus() : field.SelectAll()
+        ' Logical remote selection must bind even when an external window owns focus.
+        BindPad(field, EventArgs.Empty)
     End Sub
     Private Sub BindPad(ByVal sender As Object, ByVal e As EventArgs)
         Dim control As Control

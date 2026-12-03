@@ -209,7 +209,12 @@ Public Class RemoteControl
                     Return
                 Else
                     Dim panel As InputPanel = host.Tablet.Pad
-                    Dim window As Form = Form.ActiveForm
+                    Dim window As Form = Form.ActiveForm, candidate As Form
+                    ' External foreground windows can leave ActiveForm unset.
+                    ' A visible application modal still owns dimension input.
+                    For Each candidate In Application.OpenForms
+                        If candidate.Visible AndAlso candidate.Modal Then window = candidate
+                    Next
                     If Not window Is Nothing Then
                         Dim control As Control
                         For Each control In window.Controls
@@ -482,7 +487,14 @@ Public Class RemoteControl
                 End If
             Next
         End If
-        If TypeOf c Is TextBox And c.Name = name Then c.Focus() : CType(c, TextBox).SelectAll() : Return True
+        If TypeOf c Is TextBox And c.Name = name Then
+            If TypeOf c.FindForm() Is ParamsDialog Then
+                CType(c.FindForm(), ParamsDialog).SelectDimension(CType(c, TextBox))
+            Else
+                c.Focus() : CType(c, TextBox).SelectAll()
+            End If
+            Return True
+        End If
         Dim child As Control
         For Each child In c.Controls
             If ClickNamed(child, name, doubleClick) Then Return True
