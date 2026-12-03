@@ -21,8 +21,8 @@ def main():
     scenes = [('splash', 'gag splash'), ('main-meadow', None),
               ('calvin-bracket', 'gag calvin'), ('activation', 'gag activation'),
               ('security-center', 'gag security'), ('crash', 'gag crash'),
-              ('burn-to-cd', 'gag cd'), ('window-trails', 'gag trails'),
-              ('still-working', 'gag trails'),
+              ('burn-to-cd', 'gag cd'), ('window-trails', 'gag trails hold'),
+              ('still-working', 'gag trails hold'),
               ('display-properties', 'menu Design > Display Properties')]
     with (args.out / 'remote.log').open('w', encoding='utf-8') as log:
         for name, command in scenes:
@@ -73,10 +73,20 @@ def main():
                             remote.say('dismiss balloon ' + balloon)
                         time.sleep(.1)
                 time.sleep(.35)
+                if name in ('window-trails', 'still-working'):
+                    busy = remote.say('busy').strip()
+                    if busy != 'True':
+                        raise RuntimeError('Fillet not busy before capture of ' + name + ': ' + busy)
+                    if name == 'window-trails':
+                        trails = int(remote.say('trails').strip())
+                        if trails < 10:
+                            raise RuntimeError('Too few trails before capture of ' + name + ': ' + str(trails))
                 # EnumWindows returns topmost first: dialogs get their own HWND.
                 # Main scenes copy the composited screen; dialogs use PrintWindow.
                 target = hwnd if name in ('main-meadow', 'calvin-bracket', 'burn-to-cd', 'window-trails') else windows(process.pid)[0]
                 shot(args.out, name, target, companions=(name in ('main-meadow', 'calvin-bracket', 'burn-to-cd', 'window-trails')))
+                if name in ('window-trails', 'still-working'):
+                    remote.say('busyrelease')
             finally:
                 if remote:
                     remote.close()

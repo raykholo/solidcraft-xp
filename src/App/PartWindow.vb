@@ -117,24 +117,30 @@ Public Class PartWindow
     Private normalTitle As String
     Private frozen As PictureBox
     Private lastPosition As Point
-    Public Sub StartFillet(ByVal feature As Feature)
+    Private holding As Boolean
+    Public Sub StartFillet(ByVal feature As Feature, Optional ByVal hold As Boolean = False)
         If Busy Then Return
         Remember()
         Model.Features.Add(feature) : Dirty = True
         started = DateTime.UtcNow
         computed = Nothing : failure = Nothing
+        holding = hold
         Dim edges As Integer = 0, bit As Integer
         For bit = 0 To 3
             If (CInt(feature.R1) And (1 << bit)) = 0 Then edges += 1
             If (CInt(feature.R2) And (1 << bit)) <> 0 Then edges += 1
         Next
-        If edges >= 12 Then BeginThinking()
+        If edges >= 12 Or holding Then BeginThinking()
         CType(MdiParent, MainWindow).GagHost.Rebuilding = True
         worker = New System.Threading.Thread(AddressOf ComputeFillet)
         worker.IsBackground = True : worker.Start()
         workTimer.Interval = 50
         AddHandler workTimer.Tick, AddressOf CheckFillet
         workTimer.Start()
+    End Sub
+    ' Lets the fillet finish on the next timer tick after the hold is released.
+    Public Sub ReleaseBusy()
+        holding = False
     End Sub
     Private Sub ComputeFillet()
         Try
@@ -174,6 +180,7 @@ Public Class PartWindow
     Private Sub CheckFillet(ByVal sender As Object, ByVal e As EventArgs)
         If Not Busy AndAlso (DateTime.UtcNow - started).TotalSeconds >= 2 Then BeginThinking()
         If worker.IsAlive Then Return
+        If holding Then Return
         If Busy AndAlso (DateTime.UtcNow - started).TotalSeconds < 8 Then Return
         workTimer.Stop() : RemoveHandler workTimer.Tick, AddressOf CheckFillet
         If Busy Then

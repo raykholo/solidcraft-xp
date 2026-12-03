@@ -344,7 +344,7 @@ Public Class RemoteControl
                 pending = "_waitdone" & vbLf & pending
                 Return
             End If
-            If line = "gag trails" Then
+            If line = "gag trails" Or line = "gag trails hold" Then
                 Dim p As PartWindow = host.TryPart(), f As New Feature(), i As Integer
                 If p Is Nothing OrElse p.Busy Then Throw New InvalidOperationException("Open an idle part first.")
                 For i = 0 To p.Model.Count - 1
@@ -352,7 +352,8 @@ Public Class RemoteControl
                 Next
                 If f.Ref = 0 Then Throw New InvalidOperationException("Open an extruded part first.")
                 f.Kind = 6 : f.Name = "Fillet" & (p.Model.Count + 1) : f.P1 = 1
-                p.StartFillet(f) : Reply("ok") : Return
+                ' "hold" keeps the part busy until busyrelease, however long the fillet takes.
+                p.StartFillet(f, line = "gag trails hold") : Reply("ok") : Return
             End If
             If line.StartsWith("partbounds ") Then
                 Dim v() As String = line.Substring(11).Split(" "c), p As PartWindow = host.TryPart()
@@ -374,6 +375,10 @@ Public Class RemoteControl
             End If
             If line = "busyclose" Then
                 Reply("ok") : host.TryPart().ConfirmBusyClose() : Return
+            End If
+            If line = "busyrelease" Then
+                If host.TryPart() Is Nothing Then Throw New InvalidOperationException("No active part")
+                host.TryPart().ReleaseBusy() : Reply("ok") : Return
             End If
             If line.StartsWith("gag ") Then
                 Dim name As String = line.Substring(4).ToLowerInvariant()

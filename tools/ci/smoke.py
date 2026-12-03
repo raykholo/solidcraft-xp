@@ -455,6 +455,18 @@ def main():
             assert say('title') == original_title
             contains(say('features'), 'Fillet')
             assert float(say('volume')) != original_volume
+            # A held fillet stays busy until released, however long the work takes.
+            say('partbounds 12 12 480 340')
+            gag('trails hold')
+            say('partdrag 260 170 25')
+            time.sleep(12)
+            assert say('busy') == 'True', 'Held fillet finished without release'
+            say('busyrelease')
+            deadline = time.monotonic() + 15
+            while say('busy') == 'True':
+                assert time.monotonic() < deadline, 'Released fillet stayed busy'
+                time.sleep(.1)
+            assert '(Thinking very hard)' not in say('title')
             for button in ('Send Report',"Keep It"):
                 before=say('features'); gag('crash'); shot('crash')
                 click(button); time.sleep(1.5)
