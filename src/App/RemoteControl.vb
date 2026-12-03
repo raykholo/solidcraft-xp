@@ -147,8 +147,10 @@ Public Class RemoteControl
                 waitUntil = DateTime.UtcNow.AddMilliseconds(Double.Parse(line.Substring(5), Globalization.CultureInfo.InvariantCulture))
                 pending = "_waitdone" & vbLf & pending : Return
             End If
-            If line = "ready" Then
-                Reply(host.GagHost.StartupComplete.ToString()) : Return
+            If line = "lan status" Then
+                ' Enabled only reads the service's socket reference; this query
+                ' does not access controls or start any network activity.
+                Reply(host.NetworkMessenger.Enabled.ToString()) : Return
             End If
             If line = "look" Then
                 ' Acknowledged clicks can still be repainting while the timer's
@@ -169,7 +171,15 @@ Public Class RemoteControl
             Dim request As New Request() : request.Line = line
             host.BeginInvoke(New LineHandler(AddressOf Dispatch), New Object() {request})
             If Not request.Started.WaitOne(2000, False) Then
-                If System.Threading.Interlocked.CompareExchange(request.State, 2, 0) = 0 Then Reply("error: UI timeout")
+                If System.Threading.Interlocked.CompareExchange(request.State, 2, 0) = 0 Then
+                    ' Readiness requires both completed startup and a responsive
+                    ' UI queue. A canceled probe must not later emit a second reply.
+                    If line = "ready" Then
+                        Reply("False")
+                    Else
+                        Reply("error: UI timeout")
+                    End If
+                End If
             End If
         Catch ex As Exception
             If Not client Is Nothing Then Reply("error: " & ex.Message)
@@ -185,7 +195,9 @@ Public Class RemoteControl
         Try
             ' Reply before opening a modal dialog so the next command can close it.
             Dim answer As String = "ok"
-            If line = "media" Then
+            If line = "ready" Then
+                answer = host.GagHost.StartupComplete.ToString()
+            ElseIf line = "media" Then
                 answer = "Media: desktop"
                 If Not MediaWindow.Current Is Nothing Then answer = MediaWindow.Current.Status()
             ElseIf line.StartsWith("ink ") Or line.StartsWith("pad ") Then
@@ -255,8 +267,6 @@ Public Class RemoteControl
                 answer = host.NetworkMessenger.LastReceived
             ElseIf line = "lan nudge" Then
                 host.NetworkMessenger.Send("127.0.0.1", 2)
-            ElseIf line = "lan status" Then
-                answer = host.NetworkMessenger.Enabled.ToString()
             ElseIf line = "features" Then
                 answer = ""
                 Dim p As PartWindow = host.TryPart()
