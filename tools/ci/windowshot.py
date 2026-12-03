@@ -1,8 +1,8 @@
-"""Window-only CI captures, adapted from SolidCraft 2000 (MIT)."""
+"""Isolated CI captures, adapted from SolidCraft 2000 (MIT)."""
 import ctypes
 from ctypes import wintypes
 import time
-from PIL import Image, ImageDraw, ImageGrab, ImageChops
+from PIL import Image, ImageDraw, ImageGrab
 import struct
 user32 = ctypes.windll.user32
 # Declare pointer-sized handles explicitly: CI runs 64-bit Python.
@@ -31,6 +31,9 @@ for dll, name, args, result in [
 ]:
     fn = getattr(dll, name)
     fn.argtypes, fn.restype = args, result
+gdi32.BitBlt.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                       ctypes.c_int, wintypes.HDC, ctypes.c_int, ctypes.c_int, wintypes.DWORD]
+gdi32.BitBlt.restype = wintypes.BOOL
 user32.SetProcessDPIAware()
 
 
@@ -128,44 +131,68 @@ def window_mask(window, hwnd):
     return mask
 
 
-def framed_window(window, hwnd, companions=False):
+def framed_window(window, hwnd):
     canvas = Image.new("RGB", (window.width + 32, window.height + 32), "#3A6EA5")
     mask = window_mask(window, hwnd)
     canvas.paste(window, (16, 16), mask)
-    if companions:
+    return canvas
+
+
+def screen_window(hwnd):
+    """Copy the composited main rectangle while its owned windows stay above it."""
+    topmost = bool(user32.GetWindowLongW(hwnd, -20) & 0x8)
+    # Owned windows follow their owner's topmost band. Preserve their original
+    # flags as well, since removing topmost from the owner also changes them.
+    process = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(process))
+    states = [(other, bool(user32.GetWindowLongW(other, -20) & 0x8))
+              for other in process_windows(process.value)]
+    flags = 0x0001 | 0x0002  # SWP_NOSIZE | SWP_NOMOVE
+    try:
+        user32.SetForegroundWindow(hwnd)
+        if not user32.SetWindowPos(hwnd, -1, 0, 0, 0, 0, flags):
+            raise ctypes.WinError()
+        time.sleep(.5)  # Allow the app and compositor to paint layered surfaces.
         bounds = wintypes.RECT()
         if not user32.GetWindowRect(hwnd, ctypes.byref(bounds)):
             raise ctypes.WinError()
-        process = wintypes.DWORD()
-        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(process))
-        # EnumWindows enumerates top to bottom. Replay the other surfaces in
-        # reverse order, clipping to the main rectangle to keep its flat frame.
-        for other in reversed(process_windows(process.value)):
+        # EnumWindows is in z-order. Only windows above the main HWND can
+        # obscure it; same-process Calvin and balloons belong in the capture.
+        for other in windows():
             if other == hwnd:
+                break
+            if not user32.IsWindowVisible(other):
+                continue
+            owner = wintypes.DWORD()
+            user32.GetWindowThreadProcessId(other, ctypes.byref(owner))
+            if owner.value == process.value:
                 continue
             rect = wintypes.RECT()
             if not user32.GetWindowRect(other, ctypes.byref(rect)):
                 raise ctypes.WinError()
-            left, top = max(bounds.left, rect.left), max(bounds.top, rect.top)
-            right, bottom = min(bounds.right, rect.right), min(bounds.bottom, rect.bottom)
-            if right <= left or bottom <= top:
-                continue
-            overlay = render_window(other, transparency=True)
-            region = window_mask(overlay, other)
-            if region is not None:
-                overlay.putalpha(ImageChops.multiply(overlay.getchannel("A"), region))
-            overlay = overlay.crop((left - rect.left, top - rect.top,
-                                    right - rect.left, bottom - rect.top))
-            canvas.paste(overlay, (16 + left - bounds.left, 16 + top - bounds.top), overlay)
-    return canvas
+            if (max(bounds.left, rect.left) < min(bounds.right, rect.right)
+                    and max(bounds.top, rect.top) < min(bounds.bottom, rect.bottom)):
+                raise RuntimeError("Main screenshot obscured by foreign window "
+                                   + repr(caption(other)) + " (PID " + str(owner.value) + ")")
+        else:
+            raise RuntimeError("Main screenshot HWND missing from z-order")
+        return render_window(hwnd, screen=True)
+    finally:
+        if not user32.SetWindowPos(hwnd, -1 if topmost else -2, 0, 0, 0, 0, flags | 0x10):
+            raise ctypes.WinError()
+        for other, was_topmost in reversed(states):
+            if other != hwnd and not user32.SetWindowPos(
+                    other, -1 if was_topmost else -2, 0, 0, 0, 0, flags | 0x10):
+                raise ctypes.WinError()
 
 
 def shot(out, name, hwnd=None, companions=False):
-    # Desktop images are diagnostics only. Named release captures always render
-    # the requested HWND plus optional process companions, never desktop pixels.
+    # Main scenes use screen composition for UpdateLayeredWindow alpha.
+    # Dialog scenes still render only their own HWND using PrintWindow.
     ImageGrab.grab().save(out / f"screen-{name}.png")
     if hwnd is not None:
-        canvas = framed_window(render_window(hwnd), hwnd, companions)
+        window = screen_window(hwnd) if companions else render_window(hwnd)
+        canvas = framed_window(window, hwnd)
         canvas.save(out / f"{name}.png")
     print(f"screenshot {name if hwnd else 'screen-' + name}.png", flush=True)
 
@@ -206,12 +233,12 @@ gdi32.PatBlt.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int, ctypes.c_int,
 gdi32.PatBlt.restype = wintypes.BOOL
 
 
-def render_window(hwnd, transparency=False):
+def render_window(hwnd, transparency=False, screen=False):
     rect = wintypes.RECT()
     if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
         raise ctypes.WinError()
     width, height = rect.right - rect.left, rect.bottom - rect.top
-    dc = user32.GetDC(hwnd)
+    dc = user32.GetDC(None if screen else hwnd)
     mem = gdi32.CreateCompatibleDC(dc)
     # A 32-bit DIB is essential: a display-compatible bitmap may discard alpha.
     info = ctypes.create_string_buffer(struct.pack(
@@ -222,7 +249,12 @@ def render_window(hwnd, transparency=False):
     try:
         if not gdi32.PatBlt(mem, 0, 0, width, height, 0x00000042):  # BLACKNESS
             raise ctypes.WinError()
-        if not user32.PrintWindow(hwnd, mem, 2):  # PW_RENDERFULLCONTENT
+        if screen:
+            # SRCCOPY | CAPTUREBLT includes layered windows composited by Windows.
+            if not gdi32.BitBlt(mem, 0, 0, width, height, dc,
+                               rect.left, rect.top, 0x40CC0020):
+                raise ctypes.WinError()
+        elif not user32.PrintWindow(hwnd, mem, 2):  # PW_RENDERFULLCONTENT
             raise ctypes.WinError()
         gdi32.SelectObject(mem, old)
         gdi32.GdiFlush()
@@ -253,4 +285,4 @@ def render_window(hwnd, transparency=False):
         gdi32.SelectObject(mem, old)
         gdi32.DeleteObject(bitmap)
         gdi32.DeleteDC(mem)
-        user32.ReleaseDC(hwnd, dc)
+        user32.ReleaseDC(None if screen else hwnd, dc)

@@ -47,11 +47,10 @@ def main():
                     return (rect.right - rect.left) * (rect.bottom - rect.top)
                 hwnd = max(windows(process.pid), key=area)
                 user.ShowWindow(hwnd, 9)
-                user.SetWindowPos(hwnd, -1, max(0, (user.GetSystemMetrics(0) - 1024) // 2),
+                user.SetWindowPos(hwnd, -2, max(0, (user.GetSystemMetrics(0) - 1024) // 2),
                                   max(0, (user.GetSystemMetrics(1) - 768) // 2), 1024, 768, 0x0040)
                 user.SetForegroundWindow(hwnd)
-                # Keep the entire app above the runner console. Owned layered
-                # windows and balloons remain above this topmost owner.
+                # Allow startup painting before issuing the scene command.
                 time.sleep(.5)
                 if command:
                     remote.say(command)
@@ -68,10 +67,9 @@ def main():
                         time.sleep(.1)
                 time.sleep(.35)
                 # EnumWindows returns topmost first: dialogs get their own HWND.
-                # Main scenes also render overlapping process companions; no desktop crop can
-                # introduce owner-window pixels into a dialog or its margin.
+                # Main scenes copy the composited screen; dialogs use PrintWindow.
                 target = hwnd if name in ('main-meadow', 'calvin-bracket', 'burn-to-cd') else windows(process.pid)[0]
-                shot(args.out, name, target, companions=(target == hwnd))
+                shot(args.out, name, target, companions=(name in ('main-meadow', 'calvin-bracket', 'burn-to-cd')))
             finally:
                 if remote:
                     remote.close()
