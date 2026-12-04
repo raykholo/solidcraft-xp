@@ -154,6 +154,7 @@ Public Class FloorHoles
  End Function
 Private Function BridgeLoops(ByRef ox() As Double, ByRef oy() As Double, ByVal no As Integer, _
                              ByRef px() As Double, ByRef py() As Double, ByRef np As Integer) As Boolean
+    BridgeLoops = False
     Dim i As Integer, j As Integer, L As Integer, done() As Boolean, pick As Integer, best As Double
     Dim cx() As Double, cy() As Double, nc As Integer, k As Integer, m As Integer, s As Integer, tried() As Boolean
     Dim mx As Double, my As Double, bestK As Integer, dd As Double, ok As Boolean, attempt As Integer
@@ -226,6 +227,7 @@ End Function
 Private Function SlitIsClear(ByVal ax As Double, ByVal ay As Double, ByVal bx As Double, ByVal by As Double, _
         ByRef px() As Double, ByRef py() As Double, ByVal np As Integer, ByRef cx() As Double, ByRef cy() As Double, ByVal nc As Integer, _
         ByRef done() As Boolean) As Boolean
+    SlitIsClear = False
     Dim k As Integer, L As Integer, a As Integer, b As Integer
     For k = 0 To np - 1
         If Crosses(ax, ay, bx, by, px(k), py(k), px((k + 1) Mod np), py((k + 1) Mod np)) Then Exit Function
@@ -247,6 +249,7 @@ End Function
 ' Do segments ab and cd cross? Touching at a shared end doesn't count.
 Private Function Crosses(ByVal ax As Double, ByVal ay As Double, ByVal bx As Double, ByVal by As Double, _
                          ByVal cx As Double, ByVal cy As Double, ByVal dx As Double, ByVal dy As Double) As Boolean
+    Crosses = False
     Dim d1 As Double, d2 As Double, d3 As Double, d4 As Double
     Dim sharedEnd As Boolean = (ax = cx And ay = cy) Or (ax = dx And ay = dy) Or (bx = cx And by = cy) Or (bx = dx And by = dy)
     If sharedEnd Then Exit Function
@@ -264,6 +267,7 @@ End Function
 ' Cuts an anticlockwise polygon (which may touch itself along slits) into
 ' triangles. tri() gets 3 point indices per triangle.
 Private Function EarClip(ByRef px() As Double, ByRef py() As Double, ByVal n As Integer, ByRef tri() As Integer, ByRef nt As Integer) As Boolean
+    EarClip = False
     Dim nxt() As Integer, prv() As Integer, i As Integer, a As Integer, b As Integer, c As Integer, nLeft As Integer
     Dim p As Integer, isEar As Boolean, guard As Integer, found As Boolean
     ReDim nxt(0 To n - 1): ReDim prv(0 To n - 1)

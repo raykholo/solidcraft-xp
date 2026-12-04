@@ -99,6 +99,7 @@ End Function
 
 ' Which face of its extrude sketch f is on (FACE_TOP for the ground too).
 Public Function SketchFace( ByRef f As KernelFeature) As Integer
+    SketchFace = 0
     If f.Ref <= 0 Then Exit Function
     SketchFace = CInt(f.R1)
 End Function
@@ -235,6 +236,7 @@ End Function
 
 ' Is the circle (x, y, radius rr) wholly inside the sketch's outline?
 Public Function ProfileContains( ByRef s As KernelFeature, ByVal x As Double, ByVal y As Double, ByVal rr As Double) As Boolean
+    ProfileContains = False
     Dim r As Double, cx As Double, cy As Double
     Const EPS As Double = 0.000001
     If s.Kind = FK_SKETCH_CIRCLE Then
@@ -309,6 +311,7 @@ End Sub
 
 ' Are all the holes of f inside the face s?
 Public Function HolesInside( ByRef s As KernelFeature, ByRef f As KernelFeature) As Boolean
+    HolesInside = False
     Dim k As Integer, x As Double, y As Double
     For k = 0 To HoleCount(f) - 1
         HoleAt(f, k, x, y)
@@ -385,6 +388,7 @@ End Function
 
 ' Is extrude b's edge finish a chamfer?
 Public Function IsChamfered( ByRef d As KernelPart, ByVal b As Integer) As Boolean
+    IsChamfered = False
     Dim j As Integer
     j = FilletOf(d, b)
     If j > 0 Then IsChamfered = (d.Features(j).Kind = FK_CHAMFER)
@@ -444,6 +448,7 @@ End Function
 
 ' Can sketch s take these sides? A circle or a rounded rectangle, all or none.
 Public Function SidesOk( ByRef s As KernelFeature, ByVal mask As Integer) As Boolean
+    SidesOk = False
     If mask < 0 Or mask > SIDES_ALL Then Exit Function
     If s.Kind = FK_SKETCH_RECT And s.P3 <= 0 Then
         SidesOk = True
@@ -469,6 +474,7 @@ End Function
 ' Does fillet j fit its extrude? Its radius must leave some of each face it
 ' rounds, and fit in the extrude's height (twice, if it rounds both ends).
 Public Function FilletFits( ByRef d As KernelPart, ByVal j As Integer) As Boolean
+    FilletFits = False
     Dim f As KernelFeature, s As KernelFeature, b As Integer, mt As Integer, mb As Integer, n As Integer
     Const EPS As Double = 0.000001
     f = d.Features(j)
@@ -490,6 +496,7 @@ End Function
 
 ' "", " front and back", " front, right and left": which sides, for Describe.
 Public Function SidesText(ByVal mask As Integer) As String
+    SidesText = Nothing
     Dim w(0 To 3) As String, n As Integer, k As Integer, nm As Object
     If mask = SIDES_ALL Or mask = 0 Then Exit Function
     nm = New String() { "front", "right", "back", "left" }
@@ -551,6 +558,7 @@ End Function
 
 ' The fillet or chamfer on extrude b, or 0. Only the first one that fits counts.
 Public Function FilletOf( ByRef d As KernelPart, ByVal b As Integer) As Integer
+    FilletOf = 0
     Dim j As Integer
     For j = b + 1 To d.Count
         If IsEdgeFinish(d.Features(j).Kind) And d.Features(j).Ref = b And d.Features(j).Suppressed = False Then
@@ -563,6 +571,7 @@ Public Function FilletOf( ByRef d As KernelPart, ByVal b As Integer) As Integer
 End Function
 
 Public Function FilletRadius( ByRef d As KernelPart, ByVal b As Integer) As Double
+    FilletRadius = 0
     Dim j As Integer
     j = FilletOf(d, b)
     If j > 0 Then FilletRadius = d.Features(j).P1
@@ -587,6 +596,7 @@ End Function
 
 ' Turns the design into edges. Returns the edge count.
 Public Function RefOk( ByRef d As KernelPart, ByVal i As Integer) As Boolean
+    RefOk = False
     Dim f As KernelFeature, tf As KernelFeature, zt As Double, zb As Double, z0 As Double, z1 As Double
     f = d.Features(i)
     Select Case f.Kind
@@ -636,6 +646,7 @@ Public Function RefOk( ByRef d As KernelPart, ByVal i As Integer) As Boolean
 End Function
 
 Private Function MaxAbs( ByRef v() As Double, ByVal n As Integer) As Double
+    MaxAbs = 0
     Dim i As Integer
     For i = 0 To n - 1
         If Abs(v(i)) > MaxAbs Then MaxAbs = Abs(v(i))

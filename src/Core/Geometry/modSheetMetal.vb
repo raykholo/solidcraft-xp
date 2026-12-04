@@ -78,6 +78,7 @@ Public Function SM_UsesSketch(ByVal k As Integer) As Boolean
 End Function
 
 Public Function SM_KindName(ByVal k As Integer) As String
+    SM_KindName = Nothing
     Select Case k
     Case FK_SM_BASE: SM_KindName = "Base Flange"
     Case FK_SM_EDGE: SM_KindName = "Edge Flange"
@@ -86,6 +87,7 @@ Public Function SM_KindName(ByVal k As Integer) As String
 End Function
 
 Public Function SM_KindPrefix(ByVal k As Integer) As String
+    SM_KindPrefix = Nothing
     Select Case k
     Case FK_SM_BASE: SM_KindPrefix = "BaseFlange"
     Case FK_SM_EDGE: SM_KindPrefix = "EdgeFlange"
@@ -94,6 +96,7 @@ Public Function SM_KindPrefix(ByVal k As Integer) As String
 End Function
 
 Private Function EdgeName(ByVal e As Integer) As String
+    EdgeName = Nothing
     Select Case e
     Case 0: EdgeName = "front"
     Case 1: EdgeName = "right"
@@ -103,6 +106,7 @@ Private Function EdgeName(ByVal e As Integer) As String
 End Function
 
 Private Function ReliefName(ByVal r As Integer) As String
+    ReliefName = Nothing
     Select Case r
     Case SM_RELIEF_NONE: ReliefName = "no relief"
     Case SM_RELIEF_RECT: ReliefName = "rectangular relief"
@@ -114,6 +118,7 @@ End Function
 ' ---- does it build ----
 
 Public Function SM_RefOk( ByRef d As KernelPart, ByVal i As Integer) As Boolean
+    SM_RefOk = False
     Dim f As KernelFeature, s As KernelFeature, j As Integer
     f = d.Features(i)
     Select Case f.Kind
@@ -141,6 +146,7 @@ Public Function SM_RefOk( ByRef d As KernelPart, ByVal i As Integer) As Boolean
 End Function
 
 Private Function BaseOk( ByRef d As KernelPart, ByVal i As Integer, ByVal b As Integer) As Boolean
+    BaseOk = False
     If b < 1 Or b >= i Then Exit Function
     If d.Features(b).Kind <> FK_SM_BASE Or d.Features(b).Suppressed <> False Then Exit Function
     BaseOk = SM_RefOk(d, b)
@@ -185,6 +191,7 @@ End Function
 ' otherwise room for the relief and as much again, so flanges on neighbouring
 ' edges don't meet.
 Private Function Margin( ByRef d As KernelPart, ByVal i As Integer) As Double
+    Margin = 0
     If d.Features(i).P3 = SM_RELIEF_NONE Then Exit Function
     Margin = 2 * ReliefWidth(d, i)
 End Function
@@ -196,6 +203,7 @@ End Function
 
 ' Is the part being shown flat?
 Private Function IsFlat( ByRef d As KernelPart, ByVal b As Integer) As Boolean
+    IsFlat = False
     Dim j As Integer
     For j = b + 1 To d.Count
         If d.Features(j).Kind = FK_SM_FLAT And d.Features(j).Ref = b And d.Features(j).Suppressed = False Then
@@ -246,7 +254,7 @@ End Function
 
 Public Sub SM_Edges( ByRef d As KernelPart, ByVal i As Integer, ByRef e() As TEdge, ByRef n As Integer)
     Dim f As KernelFeature, x As Double, y As Double, w As Double, h As Double, z0 As Double, z1 As Double
-    Dim ov() As Double, ow() As Double, iv() As Double, iw() As Double, m As Integer, nb As Integer, j As Integer
+    Dim ov() As Double = Nothing, ow() As Double = Nothing, iv() As Double = Nothing, iw() As Double = Nothing, m As Integer, nb As Integer, j As Integer
     Dim ox As Double, oy As Double, ux As Double, uy As Double, vx As Double, vy As Double
     Dim ua As Double, ub As Double, bFlat As Boolean
     f = d.Features(i)
@@ -297,7 +305,7 @@ End Sub
 
 Public Sub SM_Mesh( ByRef d As KernelPart, ByVal i As Integer)
     Dim f As KernelFeature, x As Double, y As Double, w As Double, h As Double, z0 As Double, z1 As Double
-    Dim ov() As Double, ow() As Double, iv() As Double, iw() As Double, m As Integer, nb As Integer, j As Integer
+    Dim ov() As Double = Nothing, ow() As Double = Nothing, iv() As Double = Nothing, iw() As Double = Nothing, m As Integer, nb As Integer
     Dim ox As Double, oy As Double, ux As Double, uy As Double, vx As Double, vy As Double
     Dim ua As Double, ub As Double, first As Integer
     f = d.Features(i)
@@ -346,7 +354,7 @@ End Sub
 
 
 Public Function WriteFlatDxf( ByRef d As KernelPart, ByVal b As Integer, ByVal sPath As String) As Boolean
-    Dim fh As System.IO.StreamWriter, e As Integer, j As Integer, fl As Integer
+    Dim fh As System.IO.StreamWriter = Nothing, e As Integer, j As Integer, fl As Integer
     Dim ox As Double, oy As Double, ux As Double, uy As Double, vx As Double, vy As Double
     Dim side As Double, ua As Double, ub As Double, s As Double, ba As Double, wr As Double, dr As Double
     Dim t As Double, r As Double, k As Double, rel As Integer
