@@ -34,15 +34,7 @@ jobs:
       - name: Install period setup compiler
         if: always()
         shell: powershell
-        run: |
-          $ProgressPreference = "SilentlyContinue"
-          New-Item -ItemType Directory -Force .lane | Out-Null
-          Invoke-WebRequest "https://files.jrsoftware.org/is/5/innosetup-5.6.1-unicode.exe" -OutFile .lane/is5.exe
-          if ((Get-FileHash .lane/is5.exe -Algorithm SHA256).Hash -ne $env:INNO_SHA256) { throw "Inno Setup download doesn't match its checksum" }
-          $installer = Start-Process .lane/is5.exe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=C:\is5" -Wait -PassThru
-          if ($installer.ExitCode -ne 0) { throw "Inno Setup installation failed: $($installer.ExitCode)" }
-          if (!(Test-Path C:/is5/ISCC.exe)) { throw "Inno Setup compiler was not installed" }
-          "C:/is5" | Out-File -FilePath $env:GITHUB_PATH -Append
+        run: tools/ci/install-inno.ps1 -Sha256 $env:INNO_SHA256
       - name: Capture and verify setup wizard
         if: always()
         shell: powershell

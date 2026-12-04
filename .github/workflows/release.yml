@@ -15,13 +15,9 @@ jobs:
           python-version: '3.12'
       - name: Install screenshot dependency
         run: python -m pip install Pillow
-      - name: Require pinned installer compiler
-        shell: pwsh
-        run: |
-          # Provision this exact compiler in the private runner/tool cache.
-          $compiler = "C:/Program Files (x86)/Inno Setup 5/ISCC.exe"
-          if (!(Test-Path $compiler)) { throw "Provision Inno Setup 5.6.1 before releasing" }
-          Split-Path $compiler | Out-File -FilePath $env:GITHUB_PATH -Append
+      - name: Install period setup compiler
+        shell: powershell
+        run: tools/ci/install-inno.ps1
       - name: Build and acceptance checks
         shell: pwsh
         run: |
