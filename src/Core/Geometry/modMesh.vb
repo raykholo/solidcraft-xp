@@ -150,7 +150,8 @@ End Sub
 ' face (its sketch, less any bottom fillet), anticlockwise. False if it is
 ' flat or has no outline.
 Private Function GetBody( ByRef d As KernelPart, ByVal i As Integer, ByRef z0 As Double, ByRef z1 As Double, ByRef ox() As Double, ByRef oy() As Double, ByRef no As Integer) As Boolean
-    Dim seam() As Boolean, t As Double
+    GetBody = False
+    Dim seam() As Boolean = Nothing, t As Double
     ExtrudeRange(d, i, z0, z1)
     If z1 < z0 Then t = z0: z0 = z1: z1 = t
     If z1 - z0 < EPS Then Exit Function
@@ -164,13 +165,14 @@ End Function
 ' The flat part of extrude i's top (smaller than its outline if it has a
 ' fillet), anticlockwise.
 Private Function GetTop( ByRef d As KernelPart, ByVal i As Integer, ByRef tx() As Double, ByRef ty() As Double) As Integer
-    Dim tf As KernelFeature, seam() As Boolean, n As Integer
+    Dim tf As KernelFeature, seam() As Boolean = Nothing, n As Integer
     tf = TopFace(d, i)
     n = ProfilePoints(tf, tx, ty, seam, mSegs, True)
     GetTop = CleanOutline(tx, ty, n)
 End Function
 
 Private Function IsBody( ByRef d As KernelPart, ByVal i As Integer) As Boolean
+    IsBody = False
     If d.Features(i).Kind = FK_EXTRUDE And d.Features(i).Suppressed = False Then IsBody = RefOk(d, i)
 End Function
 
@@ -208,9 +210,9 @@ End Function
 Private Sub FindJoins( ByRef d As KernelPart)
     Dim i As Integer, j As Integer, k As Integer, ok As Boolean
     Dim az0 As Double, az1 As Double, bz0 As Double, bz1 As Double, cz0 As Double, cz1 As Double
-    Dim ax() As Double, ay() As Double, na As Integer, bx() As Double, by() As Double, nb As Integer
-    Dim cx() As Double, cy() As Double, nc As Integer, h() As THole, nh As Integer
-    Dim hx() As Double, hy() As Double
+    Dim ax() As Double = Nothing, ay() As Double = Nothing, na As Integer, bx() As Double = Nothing, by() As Double = Nothing, nb As Integer
+    Dim cx() As Double = Nothing, cy() As Double = Nothing, nc As Integer, h() As THole = Nothing, nh As Integer
+    Dim hx() As Double = Nothing, hy() As Double = Nothing
     If d.Count > 0 Then ReDim mJoin(0 To d.Count) Else ReDim mJoin(0 To 0)
     For j = 1 To d.Count
         If IsBody(d, j) Then
@@ -250,11 +252,11 @@ Private Sub FindJoins( ByRef d As KernelPart)
 End Sub
 
 Private Sub MeshExtrude( ByRef d As KernelPart, ByVal i As Integer)
-    Dim z0 As Double, z1 As Double, ox() As Double, oy() As Double, no As Integer
-    Dim h() As THole, nh As Integer, inFoot() As Boolean, j As Integer, k As Integer, k2 As Integer
-    Dim fx() As Double, fy() As Double, nf As Integer, fz0 As Double, fz1 As Double
-    Dim hx() As Double, hy() As Double, zb As Double
-    Dim fr As Double, tx() As Double, ty() As Double, nt As Integer
+    Dim z0 As Double, z1 As Double, ox() As Double = Nothing, oy() As Double = Nothing, no As Integer
+    Dim h() As THole = Nothing, nh As Integer, inFoot() As Boolean, j As Integer, k As Integer, k2 As Integer
+    Dim fx() As Double = Nothing, fy() As Double = Nothing, nf As Integer, fz0 As Double, fz1 As Double
+    Dim hx() As Double = Nothing, hy() As Double = Nothing, zb As Double
+    Dim fr As Double, tx() As Double = Nothing, ty() As Double = Nothing, nt As Integer
 
     If Not GetBody(d, i, z0, z1, ox, oy, no) Then Exit Sub
     fr = FilletRadius(d, i)
@@ -324,8 +326,8 @@ End Sub
 ' corner is a corner of radius 0, all its points in one place), and the
 ' slivers between points in the same place have no area and are left out.
 Private Sub FilletWalls( ByRef d As KernelPart, ByVal i As Integer, ByVal z0 As Double, ByVal z1 As Double, ByVal fr As Double)
-    Dim s As KernelFeature, seam() As Boolean, rz() As Double, rs() As KernelFeature, rkey() As Boolean
-    Dim ax() As Double, ay() As Double, bx() As Double, by() As Double
+    Dim seam() As Boolean = Nothing, rz() As Double = Nothing, rs() As KernelFeature = Nothing, rkey() As Boolean = Nothing
+    Dim ax() As Double = Nothing, ay() As Double = Nothing, bx() As Double = Nothing, by() As Double = Nothing
     Dim n As Integer, m As Integer, nr As Integer
     ' Service Pack 1: up a bottom fillet, the straight sides, up a top fillet,
     ' each only on the sides it takes (modKernel's ExtrudeRings)
@@ -388,7 +390,7 @@ Private Sub CircleLoop(ByVal cx As Double, ByVal cy As Double, ByVal r As Double
 End Sub
 
 Private Sub HoleWall(ByVal cx As Double, ByVal cy As Double, ByVal r As Double, ByVal za As Double, ByVal zb As Double, ByVal body As Integer)
-    Dim k As Integer, k2 As Integer, px() As Double, py() As Double
+    Dim k As Integer, k2 As Integer, px() As Double = Nothing, py() As Double = Nothing
     CircleLoop(cx, cy, r, px, py)
     For k = 0 To mSegs - 1
         k2 = (k + 1) Mod mSegs
@@ -400,7 +402,7 @@ End Sub
 
 ' The floor of a hole (facing up) or its roof (facing down).
 Private Sub HoleDisc(ByVal cx As Double, ByVal cy As Double, ByVal r As Double, ByVal z As Double, ByVal bUp As Boolean, ByVal body As Integer)
-    Dim k As Integer, k2 As Integer, px() As Double, py() As Double
+    Dim k As Integer, k2 As Integer, px() As Double = Nothing, py() As Double = Nothing
     CircleLoop(cx, cy, r, px, py)
     For k = 0 To mSegs - 1
         k2 = (k + 1) Mod mSegs
@@ -435,7 +437,7 @@ Private Sub AddLoop( ByRef px() As Double, ByRef py() As Double, ByVal n As Inte
 End Sub
 
 Private Sub AddCircleLoop(ByVal cx As Double, ByVal cy As Double, ByVal r As Double)
-    Dim px() As Double, py() As Double
+    Dim px() As Double = Nothing, py() As Double = Nothing
     CircleLoop(cx, cy, r, px, py)
     AddLoop(px, py, mSegs)
 End Sub
@@ -443,7 +445,8 @@ End Sub
 ' A flat cap at height z: the outline (anticlockwise) less the loops.
 ' bUp: facing up (a top) or down (a bottom). False if it couldn't be cut up.
 Private Function CapLoops( ByRef ox() As Double, ByRef oy() As Double, ByVal no As Integer, ByVal z As Double, ByVal bUp As Boolean, ByVal body As Integer) As Boolean
-    Dim px() As Double, py() As Double, np As Integer, tri() As Integer, nt As Integer, k As Integer
+    CapLoops = False
+    Dim px() As Double = Nothing, py() As Double = Nothing, np As Integer, tri() As Integer = Nothing, nt As Integer, k As Integer
     If Not BridgeLoops(ox, oy, no, px, py, np) Then Exit Function
     If Not EarClip(px, py, np, tri, nt) Then Exit Function
     For k = 0 To nt - 1
@@ -460,6 +463,7 @@ End Function
 ' loop's right-most point to the nearest outline point it can see. The loop
 ' reaching furthest right goes first, so later slits can't be boxed in.
 Private Function BridgeLoops( ByRef ox() As Double, ByRef oy() As Double, ByVal no As Integer, ByRef px() As Double, ByRef py() As Double, ByRef np As Integer) As Boolean
+    BridgeLoops = False
     Dim i As Integer, j As Integer, L As Integer, done() As Boolean, pick As Integer, best As Double
     Dim cx() As Double, cy() As Double, nc As Integer, k As Integer, m As Integer, s As Integer, tried() As Boolean
     Dim mx As Double, my As Double, bestK As Integer, dd As Double, ok As Boolean, attempt As Integer
@@ -530,6 +534,7 @@ End Function
 ' Does the slit (ax,ay)-(bx,by) stay clear of the polygon so far, the loop it
 ' comes from, and the loops still to come?
 Private Function SlitIsClear(ByVal ax As Double, ByVal ay As Double, ByVal bx As Double, ByVal by As Double, ByRef px() As Double, ByRef py() As Double, ByVal np As Integer, ByRef cx() As Double, ByRef cy() As Double, ByVal nc As Integer, ByRef done() As Boolean) As Boolean
+    SlitIsClear = False
     Dim k As Integer, L As Integer, a As Integer, b As Integer
     For k = 0 To np - 1
         If Crosses(ax, ay, bx, by, px(k), py(k), px((k + 1) Mod np), py((k + 1) Mod np)) Then Exit Function
@@ -550,6 +555,7 @@ End Function
 
 ' Do segments ab and cd cross? Touching at a shared end doesn't count.
 Private Function Crosses(ByVal ax As Double, ByVal ay As Double, ByVal bx As Double, ByVal by As Double, ByVal cx As Double, ByVal cy As Double, ByVal dx As Double, ByVal dy As Double) As Boolean
+    Crosses = False
     Dim d1 As Double, d2 As Double, d3 As Double, d4 As Double
     If (ax = cx And ay = cy) Or (ax = dx And ay = dy) Or (bx = cx And by = cy) Or (bx = dx And by = dy) Then Exit Function
     d1 = Orient(cx, cy, dx, dy, ax, ay)
@@ -604,6 +610,7 @@ End Function
 ' Cuts an anticlockwise polygon (which may touch itself along slits) into
 ' triangles. tri() gets 3 point indices per triangle.
 Private Function EarClip( ByRef px() As Double, ByRef py() As Double, ByVal n As Integer, ByRef tri() As Integer, ByRef nt As Integer) As Boolean
+    EarClip = False
     Dim nxt() As Integer, prv() As Integer, i As Integer, a As Integer, b As Integer, c As Integer, nLeft As Integer
     Dim p As Integer, isEar As Boolean, guard As Integer, found As Boolean
     ReDim nxt(0 To n - 1): ReDim prv(0 To n - 1)
@@ -660,7 +667,7 @@ End Function
 ' ---- revolves ----
 
 Private Sub MeshRevolve( ByRef d As KernelPart, ByVal i As Integer, ByVal nSegs As Integer)
-    Dim s As KernelFeature, sz As Double, px() As Double, py() As Double, seam() As Boolean, np As Integer
+    Dim s As KernelFeature, sz As Double, px() As Double = Nothing, py() As Double = Nothing, seam() As Boolean = Nothing, np As Integer
     Dim ang As Double, steps As Integer, full As Boolean, k As Integer, j As Integer, j2 As Integer
     Dim a0 As Double, a1 As Double
     s = d.Features(d.Features(i).Ref)
