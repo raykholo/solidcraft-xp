@@ -154,7 +154,7 @@ def main():
                         say('ok')
                     elif '#32770:' in text:
                         raise AssertionError('Opening '+str(path)+' was blocked by a dialog:\n'+text)
-                    # The part is installed only after the upgrade box is answered.
+                    # Wait for the upgrade notice to finish before continuing commands.
                     if expected_title.lower() in text.lower() and 'upgraded to SolidCraft XP' not in text:
                         if say('document') == expected_title:
                             return
@@ -602,6 +602,31 @@ def main():
             saved = [f for f in recover.glob('*') if old.get(f) != f.stat().st_mtime_ns]
             assert saved, 'Real crash wrote no AutoRecover part'
             r.close(); r = None
+            # An explicit legacy part must already be open while AutoRecover is
+            # pending, and remain open whether recovery is accepted or declined.
+            requested = root/'samples/Filleted Plate.sc2'
+            for answer in ('no', 'yes'):
+                p = subprocess.Popen([str(exe), '/REMOTE', '/FAST', '/GAGS:NONE', str(requested)])
+                r = Remote(log); say = r.say
+                deadline = time.monotonic() + 30
+                while time.monotonic() < deadline:
+                    text = say('look')
+                    if 'Recover ' in text:
+                        assert say('document') == 'Filleted Plate', text
+                        break
+                    if 'upgraded to SolidCraft XP' in text or 'disk space' in text:
+                        say('ok')
+                    elif 'activated before you can continue' in text:
+                        say('no')
+                    time.sleep(.1)
+                else:
+                    raise AssertionError('Expected pending AutoRecover: '+say('look'))
+                say(answer)
+                dismiss_startup()
+                contains(say('look'), 'Filleted Plate')
+                assert 'Rebuild error' not in say('look')
+                r.close(); r = None
+                p.terminate(); p.wait(timeout=15)
             p = subprocess.Popen([str(exe),'/REMOTE','/FAST','/GAGS:NONE'])
             r = Remote(log); say = r.say
             dismiss_startup()
