@@ -154,6 +154,12 @@ Public Class MainWindow
             If MessageBox.Show(Me, "This copy of SolidCraft XP must be activated before you can continue. Do you want to activate now?", "Activation", MessageBoxButtons.YesNo) = DialogResult.Yes Then Execute("Activate")
             RefreshTitle()
         End If
+        ' Explicit startup documents must be visible even while recovery awaits an answer.
+        Dim file As String
+        For Each file In pendingFiles
+            OpenPart(file)
+        Next
+        pendingFiles.Clear()
         Dim recovery As String = Path.Combine(settingsPath, "AutoRecover")
         If Directory.Exists(recovery) Then
             Dim recovered As String
@@ -166,11 +172,6 @@ Public Class MainWindow
         Size = New Size(Math.Min(Width, area.Width), Math.Min(Height, area.Height))
         Location = New Point(Math.Max(area.Left, Math.Min(Left, area.Right - Width)), Math.Max(area.Top, Math.Min(Top, area.Bottom - Height)))
         If Array.IndexOf(Environment.GetCommandLineArgs(), "/TOUR") >= 0 Then Execute("Tour")
-        Dim file As String
-        For Each file In pendingFiles
-            OpenPart(file)
-        Next
-        pendingFiles.Clear()
         GagHost.StartupComplete = True
     End Sub
     Private Sub OpenCommandMenu(ByVal sender As Object, ByVal e As EventArgs)
@@ -485,13 +486,16 @@ Public Class MainWindow
     Public Sub OpenPart(ByVal file As String)
         Try
             Dim p As New PartWindow() : p.Model = PartFile.Load(file) : p.FileName = file
-            If Path.GetExtension(file).ToLowerInvariant() <> ".scxp" Then
-                Dim version As String = "2000"
-                If Path.GetExtension(file).ToLowerInvariant() = ".sc98" Then version = "98"
-                MessageBox.Show(Me, "This part was made in SolidCraft " & version & ", and has been upgraded to SolidCraft XP. Save it to keep the new format. SolidCraft 2000 won't be able to open it again. (That's progress, again.)")
+            Dim legacy As Boolean = Path.GetExtension(file).ToLowerInvariant() <> ".scxp"
+            If legacy Then
                 p.FileName = "" : p.Dirty = True
             End If
             p.RefreshPart() : ShowPart(p)
+            If legacy Then
+                Dim version As String = "2000"
+                If Path.GetExtension(file).ToLowerInvariant() = ".sc98" Then version = "98"
+                MessageBox.Show(Me, "This part was made in SolidCraft " & version & ", and has been upgraded to SolidCraft XP. Save it to keep the new format. SolidCraft 2000 won't be able to open it again. (That's progress, again.)")
+            End If
             Recent.Remove(file) : Recent.Insert(0, file)
             If Recent.Count > 5 Then Recent.RemoveAt(5)
         Catch ex As Exception
