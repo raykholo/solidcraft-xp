@@ -1,4 +1,4 @@
-SolidCraft XP 1.0. The best SolidCraft ever. Now in colour.
+SolidCraft XP 1.0. The best SolidCraft ever. Now in color.
 
 Run SETUP.EXE. Product key: BQ2XP-FMTKY-RT3DC-PW7GX-9HV4J
 XP means eXtra Parts. Activation is local theatre; nothing is sent.

@@ -79,7 +79,7 @@ Public Class GlView
             Gl.Log("View handle elapsed ms", DateTime.UtcNow.Subtract(started).TotalMilliseconds)
             Gl.EndUiWork()
         End Try
-        If rc = IntPtr.Zero Then RaiseEvent GraphicsFallback("Your graphics card does not support SolidCraft XP's colour mode. Showing SolidCraft 2000 mode.")
+        If rc = IntPtr.Zero Then RaiseEvent GraphicsFallback("Your graphics card does not support SolidCraft XP's color mode. Showing SolidCraft 2000 mode.")
     End Sub
     Private Sub InitializeGraphics()
         dc = Gl.GetDC(Handle)

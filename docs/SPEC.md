@@ -11,7 +11,7 @@ as before: **a parody that really works**. It is written the way it would have
 been written in 2001-2004, it opens the earlier parts, and every gag is a real
 behaviour with a test.
 
-> **SOLIDCRAFT XP. The best SolidCraft ever. Now in colour.** Rounded blue
+> **SOLIDCRAFT XP. The best SolidCraft ever. Now in color.** Rounded blue
 > title bars, a rolling green hill behind your part, and a talking caliper
 > who is very sure you're writing a letter.
 

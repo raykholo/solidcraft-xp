@@ -397,7 +397,7 @@ Public Class TourWindow
  Private animation As New Timer()
  Private phase As Integer
  Private mute As New CheckBox()
- Private titles() As String = {"Shells: room on the inside.", "Lofts: two sketches meet.", "Colour: the future has arrived.", "Calvin: advice is included.", "Activation: establish your presence."}
+ Private titles() As String = {"Shells: room on the inside.", "Lofts: two sketches meet.", "Color: the future has arrived.", "Calvin: advice is included.", "Activation: establish your presence."}
  Public Sub New()
   MyBase.New("SolidCraft XP Tour", "Shells: room on the inside.")
   animation.Interval = 80 : AddHandler animation.Tick, AddressOf AnimateTitle : animation.Start()

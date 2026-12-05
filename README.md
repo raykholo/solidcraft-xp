@@ -1,6 +1,6 @@
 # SolidCraft XP
 
-> **SOLIDCRAFT XP. The best SolidCraft ever. Now in colour.**
+> **SOLIDCRAFT XP. The best SolidCraft ever. Now in color.**
 > Rounded blue title bars. A rolling green hill behind your part.
 > A talking caliper who is very sure you're writing a letter.
 
