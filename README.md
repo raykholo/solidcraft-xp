@@ -20,8 +20,7 @@ with Microsoft and uses none of its art, sounds or code.
 
 ## Getting it
 
-The 1.0 candidate stays private until the owner has reviewed the screenshots.
-The release has a ZIP, Setup, a CD image and SHA256SUMS. Unzip and run
+Download it from the [1.0 release](https://github.com/raykholo/solidcraft-xp/releases/tag/v1.0): a ZIP, Setup, a CD image and SHA256SUMS. Unzip and run
 SolidCraftXP.exe, or run Setup. The runtime is .NET Framework 4.x, despite
 what the splash is checking.
 
