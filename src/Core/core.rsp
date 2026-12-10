@@ -5,6 +5,7 @@
 /out:.lane\windows\SolidCraft.Core.dll
 /reference:System.dll,System.Xml.dll
 /imports:System,Microsoft.VisualBasic
+src\Core\EnglishList.vb
 src\Core\Export\DxfWriter.vb
 src\Core\Export\Exporters.vb
 src\Core\Geometry\KernelModel.vb
@@ -32,5 +33,3 @@ src\Core\ShellLoft\ShellLoftBuilder.vb
 src\Core\Lan\Packet.vb
 src\Core\Tablet\DigitTemplates.vb
 src\Core\Tablet\DigitRecognizer.vb
-
-src/Core/EnglishList.vb
