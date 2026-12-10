@@ -26,7 +26,7 @@ Public Class BracketWizard
  Private inputs(3) As TextBox
  Public Recipe As ArrayList
  Public Sub New()
-  MyBase.New("Bracket Wizard", "Base width, height, thickness and hole diameter, in millimetres.")
+  MyBase.New("Bracket Wizard", "Base width, height, thickness, and hole diameter, in millimetres.")
   Dim defaults() As String = {"40", "30", "4", "2"}
   Dim i As Integer
   For i = 0 To 3
@@ -189,7 +189,7 @@ Public Class GagController
   Balloons.ShowNow(text, (DateTime.Now - started).TotalSeconds)
  End Sub
  Public Sub ShowCrash(ByVal failure As Exception)
-  If failure Is Nothing AndAlso Not CanFire() Then Throw New InvalidOperationException("Gag refused while startup, a dialog or a rebuild is active.")
+  If failure Is Nothing AndAlso Not CanFire() Then Throw New InvalidOperationException("Gag refused while startup, a dialog, or a rebuild is active.")
   RaiseEvent SaveAutoRecover(Me, EventArgs.Empty)
   Dim technical As String = Environment.StackTrace
   If Not failure Is Nothing Then technical = failure.ToString()

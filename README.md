@@ -11,16 +11,16 @@ have been written in 2002: Visual Basic .NET, MDI windows, XML files, and a
 product key on a sticker. XP means eXtra Parts.
 
 It is a joke, but it works. Sketch, extrude, revolve, drill holes, fillet,
-chamfer and unfold sheet metal. Professional adds Shell and Loft. Open your
+chamfer, and unfold sheet metal. Professional adds Shell and Loft. Open your
 98 and 2000 parts, change a dimension, and export a real STL or VRML mesh.
 
 **SolidCraft XP is a parody.** It is not affiliated with, endorsed by, or a
 replacement for SolidCraft. It shares no code with it. It is not affiliated
-with Microsoft and uses none of its art, sounds or code.
+with Microsoft and uses none of its art, sounds, or code.
 
 ## Getting it
 
-Download it from the [1.0 release](https://github.com/raykholo/solidcraft-xp/releases/tag/v1.0): a ZIP, Setup, a CD image and SHA256SUMS. Unzip and run
+Download it from the [1.0 release](https://github.com/raykholo/solidcraft-xp/releases/tag/v1.0): a ZIP, Setup, a CD image, and SHA256SUMS. Unzip and run
 SolidCraftXP.exe, or run Setup. The runtime is .NET Framework 4.x, despite
 what the splash is checking.
 
@@ -45,7 +45,7 @@ contacts and a Nudge button that puts the window back where it found it.
 
 ![Calvin offers assistance](docs/screenshots/calvin-bracket.png)
 
-Install Service Pack 2 for Fillet Firewall, Automatic Updates and a scan of
+Install Service Pack 2 for Fillet Firewall, Automatic Updates, and a scan of
 your actual mesh. The crash dialog leaves your part alone, whichever button
 you press. Nothing is sent. Real exceptions save AutoRecover before closing.
 
@@ -66,7 +66,7 @@ Save As SolidCraft 2000 refuses features the older version cannot represent.
 Sketches are rectangles and circles. Shell hollows straight extrudes; loft
 joins two parallel sketches. This is not a general boolean modeller. The
 64-feature limit remains. Holes before Shell keep their original walls.
-Media Center, Tablet PC and LAN sharing are 1.1 roadmap items.
+Media Center, Tablet PC, and LAN sharing are 1.1 roadmap items.
 
 ## Keys
 
@@ -87,16 +87,16 @@ Media Center, Tablet PC and LAN sharing are 1.1 roadmap items.
 
 Start with /REMOTE to listen on 127.0.0.1:9898. There is no remote-any mode.
 Commands are Latin-1 lines; replies end with a line containing a dot.
-Use look, click, menu, key, type, how and yes. XP adds balloon, calvin,
-tray, rect, volume, features, shot, crash real and gag.
+Use look, click, menu, key, type, how, and yes. XP adds balloon, calvin,
+tray, rect, volume, features, shot, crash real, and gag.
 The smoke driver writes shots/remote.log and screenshots. /FAST shortens
 timers; /GAGS:ALL forces the gags. Nothing else uses the network.
 
 ## Source
 
-src/Core contains the part model, XML and legacy readers, geometry and
+src/Core contains the part model, XML and legacy readers, geometry, and
 exporters. src/App contains the WinForms shell, immediate-mode OpenGL 1.1,
-original art and local theatre. There are no downloaded assets.
+original art, and local theatre. There are no downloaded assets.
 tools/mksetupart.py redraws Setup and this README's sticker.
 tools/mkiso.py writes both ISO 9660 level 1 and Joliet directory trees.
 

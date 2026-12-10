@@ -1,4 +1,4 @@
-Integrated into the shared Core project, response file and reflection test runner.
+Integrated into the shared Core project, response file, and reflection test runner.
 The lane shims and private projects have been removed.
 
 Builder calls ShellLoftBuilder.Build(part, oneBasedFeatureIndex) for kinds
@@ -41,6 +41,6 @@ InkRecognizer.Recognize takes interleaved XY doubles. It returns kind 1 or
 2 with Info="ink", or Nothing. Nothing asks the caller to show
 InkRecognizer.Prompt and the three specified choices. A closing gap up to
 10% of the maximum box dimension counts as closed. Duplicate endpoints do
-not bias the centroid. No stroke is stored. UI, edition gates and remote
+not bias the centroid. No stroke is stored. UI, edition gates, and remote
 command registration remain in their owning lanes.
 

@@ -617,7 +617,7 @@ Public Class MainWindow
             bar.BackColor = Accent() : WriteSettings()
     End Sub
     Public Sub FireGag(ByVal name As String)
-        If Not GagHost.CanFire() Then Throw New InvalidOperationException("Gag refused while startup, a dialog or a rebuild is active.")
+        If Not GagHost.CanFire() Then Throw New InvalidOperationException("Gag refused while startup, a dialog, or a rebuild is active.")
         Select Case name.ToLowerInvariant()
             Case "crash" : GagHost.ShowCrash(Nothing)
             Case "calvin" : GagHost.TriggerCalvin("rectangle", "", True)

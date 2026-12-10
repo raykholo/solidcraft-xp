@@ -10,6 +10,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      - run: python3 scripts/oxford-check.py
+      - run: python3 scripts/test_oxford_check.py
       - run: python3 tools/test_vb2003check.py
       - run: python3 tools/vb2003check.py src
       - run: dotnet run --project tests/Core/SolidCraft.Core.Tests.vbproj -f net8.0

@@ -1,5 +1,5 @@
 # Source from the repository root. All SDK scratch stays in the lane.
-# XP_TOOLCHAIN: where the .NET SDK, NuGet cache and nuget.config live (default ~/builds/xp-toolchain).
+# XP_TOOLCHAIN: where the .NET SDK, NuGet cache, and nuget.config live (default ~/builds/xp-toolchain).
 export DOTNET_ROOT=${XP_TOOLCHAIN:-$HOME/builds/xp-toolchain}/dotnet
 export PATH="$DOTNET_ROOT:$PATH"
 export NUGET_PACKAGES=${XP_TOOLCHAIN:-$HOME/builds/xp-toolchain}/nuget

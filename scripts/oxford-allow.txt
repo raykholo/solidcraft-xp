@@ -1,0 +1,28 @@
+# path | exact matched text | reason
+LICENSE | XP, SolidCraft 2000 and SolidCraft | Copyright attribution; preserve third-party contributor names.
+README.md | dimension, and export a real STL or VRML | Clause followed by two actions; not a list.
+docs/SPEC.md | here, because both polygons are similar and aligned | Explanation with two adjectives.
+docs/SPEC.md | rejected, and the same words inside a comment or a | Clause followed by coordinated alternatives.
+docs/SPEC.md | text, with blue-bullet option buttons and a | Prepositional phrase with two objects.
+setup/README.TXT | parody, not affiliated with or endorsed | Parody followed by a disclaimer, not a list.
+src/App/PartWindow.vb | now, the fillet and anything | Conditional clause followed by a subject with two coordinated parts.
+src/Core/Geometry/modKernel.vb | corners, is all or nothing | Two alternatives.
+src/Core/Geometry/modKernel.vb | frame, or one only moved up or down | Two alternatives.
+src/Core/Geometry/modKernel.vb | rectangle, all or none | Two alternatives.
+src/Core/Geometry/modMesh.vb | all, -1 if they overlap or touch | Numeric result with a conditional clause.
+src/Core/Geometry/modMesh.vb | outline, and get down to its top or further | Serial comma already present; later or qualifies the destination.
+src/Core/Geometry/modSheetMetal.vb | rectangle, and its bottom and top | Two objects, second has two parts.
+src/Core/Geometry/modSheetMetal.vb | slitU, where the flange starts or ends | Parenthetical location followed by two alternatives.
+src/Core/Geometry/modSheetMetal.vb | solid, for shading and STL | Code signature followed by description.
+tools/ci/smoke.py | now, the fillet and anything | Conditional clause followed by a subject with two coordinated parts.
+tools/ci/smoke.py | report, without accepting absent counts as zero or reading | Prepositional phrase with two alternatives.
+README.md | model, XML and legacy | Nested pair of XML and legacy readers within the outer serial-comma list.
+ROADMAP.md | port, Shell and Loft | Shell and Loft form a paired feature group within a longer list.
+docs/SPEC.md | Center, and Help and Support | Nested pair or exact UI command name within an outer list; existing serial comma where needed.
+docs/SPEC.md | runner, the skinned main window and MDI | Nested pair or exact UI command name within an outer list; existing serial comma where needed.
+docs/SPEC.md | children, the three themes and Classic | Nested pair or exact UI command name within an outer list; existing serial comma where needed.
+docs/SPEC.md | pane, Design button and menu | Nested pair or exact UI command name within an outer list; existing serial comma where needed.
+docs/SPEC.md | check, Calvin and the | Nested pair or exact UI command name within an outer list; existing serial comma where needed.
+docs/SPEC.md | wizard, balloons and AutoRecover | Nested pair or exact UI command name within an outer list; existing serial comma where needed.
+docs/SPEC.md | dialog, Help and the | Nested pair or exact UI command name within an outer list; existing serial comma where needed.
+docs/SPEC.md | B, and D once A and C1 | Nested pair or exact UI command name within an outer list; existing serial comma where needed.

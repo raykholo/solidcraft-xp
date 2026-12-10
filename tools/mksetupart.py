@@ -13,7 +13,7 @@ def bmp(path, w, h, sticker=False):
             sky = (42, 107 + int(60*y/h), 214)
             hill = y > h*(.69 + .06*math.sin(x/w*5))
             color = (79,154,46) if hill else sky
-            # Calvin: the scale, fixed jaw, slider and eyes.
+            # Calvin: the scale, fixed jaw, slider, and eyes.
             if w*.20 < x < w*.34 and h*.16 < y < h*.76: color=(181,193,204)
             if w*.20 < x < w*.72 and h*.22 < y < h*.26: color=(181,193,204)
             if w*.20 < x < w*.64 and h*.43 < y < h*.48: color=(181,193,204)
