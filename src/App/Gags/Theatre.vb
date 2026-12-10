@@ -344,7 +344,7 @@ Public Class ServicePackWizard
  Private stages(2) As ProgressBar
  Private state As SecurityState
  Public Sub New(ByVal security As SecurityState, ByVal fast As Boolean)
-  MyBase.New("SolidCraft XP Service Pack 2", "Permission is granted to use, copy, change and distribute this software. Keep the copyright and permission notice. There is no warranty. The fillets are your responsibility.")
+  MyBase.New("SolidCraft XP Service Pack 2", "Permission is granted to use, copy, change, and distribute this software. Keep the copyright and permission notice. There is no warranty. The fillets are your responsibility.")
   state = security
   agree.Text = "I Agree" : agree.SetBounds(20, 225, 300, 24) : Controls.Add(agree)
   Dim i As Integer

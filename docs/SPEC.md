@@ -28,7 +28,7 @@ Contents:
 6. The window: theme, task pane, Design button, the shaded view
 7. The gags
 8. Editions
-9. Setup, the CD and the release
+9. Setup, the CD, and the release
 10. Remote control and the smoke test
 11. Lanes
 12. Decisions taken (the plan's open questions)
@@ -38,17 +38,17 @@ Contents:
 ## 1. Ground rules
 
 1. **Original everything.**
-   - Every picture, icon, sound and word is ours.
+   - Every picture, icon, sound, and word is ours.
    - No third-party product marks used as our branding, or copied logos,
-     wallpaper, sounds or assistant characters. Factual host OS and toolchain
+     wallpaper, sounds, or assistant characters. Factual host OS and toolchain
      names and the not-affiliated disclaimer are permitted.
    - "SolidCraft XP" is our product name; the XP in it means *eXtra Parts*.
      The About box says so.
    - Generic period words are fine: activation, Service Pack, Security
-     Center, balloon tip, Media Center and Tablet PC as edition names.
+     Center, balloon tip, Media Center, and Tablet PC as edition names.
    - No copied art, not even as a reference image in the repo.
 2. **Art is drawn in code or made by our tools.**
-   - Icons, Calvin, the hill, the shield and the logo are drawn with GDI+
+   - Icons, Calvin, the hill, the shield, and the logo are drawn with GDI+
      (`System.Drawing`) at run time.
    - Or they are generated into PNG/ICO/WAV by a script in `tools/` that is
      checked in next to its output, so anyone can regenerate them.
@@ -202,7 +202,7 @@ These files are a VB6 `Put` of one record:
 - `Integer` is 2 bytes, `Double` is 8 bytes;
 - `String * N` is N bytes of Windows-1252, padded with spaces.
 
-**Current record (versions 5, 6 and 7), file size 8648 bytes:**
+**Current record (versions 5, 6, and 7), file size 8648 bytes:**
 
 | Offset | Field | Type |
 |---|---|---|
@@ -556,7 +556,7 @@ top face.
   colour, with a green **Design** button at left:
   - rounded right end, an italic bold white "design" label;
   - our own solid-part logo: three joined diamond/parallelogram faces in
-    light steel blue, steel blue and teal, drawn in code. The splash uses
+    light steel blue, steel blue, and teal, drawn in code. The splash uses
     the same mark; no four-colour grid.
 - Then the open parts as "taskbar" buttons. Clicking one activates its MDI
   child; clicking the active one minimises it.
@@ -567,7 +567,7 @@ top face.
   - left, white: pinned New Part, Open Part, then the 6 most used commands
     (counted for real, as Personalized Menus);
   - right, pale blue: My Parts, My Recent Parts (submenu), Display
-    Properties, Security Center, Help and Support;
+    Properties, Security Center, and Help and Support;
   - footer: **Log Off** (closes all parts, asks to save each) and **Turn
     Off SolidCraft** (the Turn Off dialog: Stand By minimises, Turn Off
     exits, Restart restarts the process with the same open files).
@@ -687,7 +687,7 @@ Calvin is an original character: a cartoon vernier caliper.
 - **Drawing:** GDI+ paths in `src/App/Calvin.vb`, scaled to 96×96, in a
   layered top-most window (`WS_EX_LAYERED` with `UpdateLayeredWindow`, per-
   pixel alpha).
-- **Animations** (frame lists of jaw opening, eye position and tilt):
+- **Animations** (frame lists of jaw opening, eye position, and tilt):
   - Idle: blinks every 4-8 s;
   - GetAttention: taps his jaw twice;
   - Thinking: slides the jaw back and forth;
@@ -878,7 +878,7 @@ Calvin is an original character: a cartoon vernier caliper.
     files to the CD image" then "Writing the data files to the CD".
     1. It writes a real ISO 9660 level-1 image with Joliet names,
        `<CD name>.iso`, next to the folder. `Core.IsoWriter` implements the
-       primary and Joliet volume descriptors, path tables and one
+       primary and Joliet volume descriptors, path tables, and one
        directory, with 2048-byte sectors.
     2. It then empties the folder ("The files have been written, and
        deleted from the folder. That's how it worked.").
@@ -927,7 +927,7 @@ See section 8.
     topics covering every feature, written in the voice.
   - Search ranks by word overlap.
 - **The tour:** 5 pages with an animated title, about shells, lofts,
-  colour, Calvin and activation. Plays our synthesised music loop (MIDI-ish
+  colour, Calvin, and activation. Plays our synthesised music loop (MIDI-ish
   tones, made by `mksound.py`), with a Mute button.
 - **Acceptance:** the search "shell" lists the Shell topic first.
 
@@ -968,7 +968,7 @@ See section 8.
 - `/TABLET` adds the Ink tool (5.4) and an Input Panel: a writing pad that
   recognises digits for dimensions, with digit templates.
 
-## 9. Setup, the CD and the release
+## 9. Setup, the CD, and the release
 
 ### 9.1 Setup
 
@@ -1076,9 +1076,9 @@ The lanes are Codex lanes:
 |---|---|---|---|
 | A | `xp:shell` | Projects and build scripts (`core.rsp`, `app.rsp`, `build.ps1`, `tools/env.sh`), `vb2003check.py` + tests, the test runner, the skinned main window and MDI children, the three themes and Classic, owner-draw menus, toolbar, task pane, Design button and menu, Display Properties (no screen saver), the remote control base, file Open/Save/Save As (4.1, 4.2), and a placeholder GDI wireframe view so parts show. CI `build.yml` with the Linux test job and the Windows compile. | none (wave 1) |
 | C1 | `xp:port` | Core: Part/Feature/Mesh/Builder/MeshCheck, the port of 2000 SP1 geometry (5.1), STL and VRML (4.3), `tools/dumppart.py`, `mkold.py`, `checkwrl.py`, the volume fixtures and tests. Works only in `src/Core` and `tests/Core`. | none (wave 1) |
-| C2 | `xp:shell-loft` | Shell, loft and the ink recogniser (5.2-5.4) with their tests. Starts from C1's branch once C1's Builder interface is pushed. | C1 |
+| C2 | `xp:shell-loft` | Shell, loft, and the ink recogniser (5.2-5.4) with their tests. Starts from C1's branch once C1's Builder interface is pushed. | C1 |
 | B | `xp:view` | The OpenGL view (6.4), the hill (6.5), picking, the GDI fallback, the screen saver (6.6). | A, C1 |
-| D | `xp:gags` | Section 7: splash and .NET check, Calvin and the bracket wizard, balloons and AutoRecover, Activation, SP2 and Security Center, Information Bar, Messenger, Burn to CD with `IsoWriter`, the crash dialog, Help and the tour, editions UI (8), `mkart.py` and `mksound.py`. May split D1 (Calvin, balloons, Messenger, Help) and D2 (activation, SP2, crash, CD, editions) if large. | A |
+| D | `xp:gags` | Section 7: splash and .NET check, Calvin and the bracket wizard, balloons and AutoRecover, Activation, SP2, and Security Center, Information Bar, Messenger, Burn to CD with `IsoWriter`, the crash dialog, Help and the tour, editions UI (8), `mkart.py` and `mksound.py`. May split D1 (Calvin, balloons, Messenger, Help) and D2 (activation, SP2, crash, CD, editions) if large. | A |
 | E | `xp:release` | `smoke.py`, Inno Setup script + `setuptest.py`, `mkiso.py`, the release job, `NoNetworkTest`, README (voice of 2000's) and NOTICE, ROADMAP, and the 2000 ROADMAP pointer (a separate PR to solidcraft2000). | A, B, D |
 
 **Waves:**
@@ -1087,7 +1087,7 @@ The lanes are Codex lanes:
   by project reference and codes against the interface in 5.1. Until C1
   lands, A keeps a stub `Builder` under `src/App/Stub/`, deleted when C1
   merges.
-- **Wave 2:** C2, B and D once A and C1 are merged.
+- **Wave 2:** C2, B, and D once A and C1 are merged.
 - **Wave 3:** E, then the 1.0 candidate.
 
 **Reports to `solidcraft`:** spec done; first runnable EXE (with a
@@ -1097,7 +1097,7 @@ screenshot); 1.0 candidate.
 
 These were the plan's open questions; defaults set by solidcraft, 2026-12-02:
 1. **The assistant:** Calvin the Caliper.
-2. **The theme:** Meadow Blue, plus Olive and Silver, and Classic.
+2. **The theme:** Meadow Blue, Olive, Silver, and Classic.
 3. **Editions:** Home and Professional at 1.0. Media Center and Tablet PC
    follow as editions (1.1), specified here.
 4. **Where to announce:** Ray decides after seeing screenshots. Nothing
