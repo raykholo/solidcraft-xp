@@ -26,3 +26,4 @@ docs/SPEC.md | check, Calvin and the | Nested pair or exact UI command name with
 docs/SPEC.md | wizard, balloons and AutoRecover | Nested pair or exact UI command name within an outer list; existing serial comma where needed.
 docs/SPEC.md | dialog, Help and the | Nested pair or exact UI command name within an outer list; existing serial comma where needed.
 docs/SPEC.md | B, and D once A and C1 | Nested pair or exact UI command name within an outer list; existing serial comma where needed.
+docs/SPEC.md | Activation, SP2 and Security | Two-item phrase: "SP2 and Security Center" is one gag in the list, like "balloons and AutoRecover".

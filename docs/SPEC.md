@@ -1078,7 +1078,7 @@ The lanes are Codex lanes:
 | C1 | `xp:port` | Core: Part/Feature/Mesh/Builder/MeshCheck, the port of 2000 SP1 geometry (5.1), STL and VRML (4.3), `tools/dumppart.py`, `mkold.py`, `checkwrl.py`, the volume fixtures and tests. Works only in `src/Core` and `tests/Core`. | none (wave 1) |
 | C2 | `xp:shell-loft` | Shell, loft, and the ink recogniser (5.2-5.4) with their tests. Starts from C1's branch once C1's Builder interface is pushed. | C1 |
 | B | `xp:view` | The OpenGL view (6.4), the hill (6.5), picking, the GDI fallback, the screen saver (6.6). | A, C1 |
-| D | `xp:gags` | Section 7: splash and .NET check, Calvin and the bracket wizard, balloons and AutoRecover, Activation, SP2, and Security Center, Information Bar, Messenger, Burn to CD with `IsoWriter`, the crash dialog, Help and the tour, editions UI (8), `mkart.py` and `mksound.py`. May split D1 (Calvin, balloons, Messenger, Help) and D2 (activation, SP2, crash, CD, editions) if large. | A |
+| D | `xp:gags` | Section 7: splash and .NET check, Calvin and the bracket wizard, balloons and AutoRecover, Activation, SP2 and Security Center, Information Bar, Messenger, Burn to CD with `IsoWriter`, the crash dialog, Help and the tour, editions UI (8), `mkart.py` and `mksound.py`. May split D1 (Calvin, balloons, Messenger, Help) and D2 (activation, SP2, crash, CD, editions) if large. | A |
 | E | `xp:release` | `smoke.py`, Inno Setup script + `setuptest.py`, `mkiso.py`, the release job, `NoNetworkTest`, README (voice of 2000's) and NOTICE, ROADMAP, and the 2000 ROADMAP pointer (a separate PR to solidcraft2000). | A, B, D |
 
 **Waves:**
